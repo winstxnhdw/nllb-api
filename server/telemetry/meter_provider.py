@@ -135,6 +135,12 @@ def get_meter_provider(*, otlp_service_name: str, otlp_service_instance_id: str)
         20,
         30,
         60,
+        90,
+        120,
+        180,
+        300,
+        600,
+        900,
     )
 
     resource = Resource({SERVICE_NAME: otlp_service_name, SERVICE_INSTANCE_ID: otlp_service_instance_id})

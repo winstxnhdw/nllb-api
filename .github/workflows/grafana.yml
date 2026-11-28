@@ -1,0 +1,36 @@
+name: Grafana
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/grafana.yml
+      - observability/grafana/**
+
+concurrency:
+  group: grafana-dashboard
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-slim
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          show-progress: false
+          persist-credentials: false
+
+      - name: Install gcx
+        run: curl -fsSL https://raw.githubusercontent.com/grafana/gcx/main/scripts/install.sh | sh
+
+      - name: Upload dashboard
+        run: gcx resources push --path observability/grafana --on-error abort --omit-manager-fields
+        env:
+          GRAFANA_SERVER: ${{ secrets.GRAFANA_URL }}
+          GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
+          GRAFANA_STACK_ID: ${{ vars.GRAFANA_STACK_ID }}

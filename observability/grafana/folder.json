@@ -1,0 +1,11 @@
+{
+  "apiVersion": "folder.grafana.app/v1beta1",
+  "kind": "Folder",
+  "metadata": {
+    "name": "bf28fvuvk85xcc"
+  },
+  "spec": {
+    "title": "Hugging Face Spaces",
+    "description": ""
+  }
+}
