@@ -1,67 +1,17 @@
-from collections.abc import Generator, Iterable
-from os import statvfs
-from pathlib import Path
-
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.instrumentation.system_metrics import SystemMetricsInstrumentor
-from opentelemetry.metrics import CallbackOptions, Observation, set_meter_provider
+from opentelemetry.metrics import set_meter_provider
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import SERVICE_INSTANCE_ID, SERVICE_NAME, OTELResourceDetector, Resource
 
 
-def get_filesystem_usage() -> Generator[Iterable[Observation], CallbackOptions]:
-    """
-    Summary
-    -------
-    callback function to observe system filesystem usage metrics
-
-    Yields
-    ------
-    observations (Iterable[Observation])
-        filesystem usage observations with associated labels
-    """
-    observations = [Observation(0)] * 3
-
-    with Path("/proc/mounts").open() as mounts:
-        device, mountpoint, filesystem_type, filesystem_mode, *__ = next(
-            mount for line in mounts if (mount := line.split(maxsplit=4))[1] == "/"
-        )
-
-    labels_base = {
-        "system.filesystem.device": device,
-        "system.filesystem.mountpoint": mountpoint,
-        "system.filesystem.type": filesystem_type,
-        "system.filesystem.mode": filesystem_mode,
-    }
-
-    while True:
-        usage = statvfs("/")
-
-        observations[0] = Observation(
-            (usage.f_blocks - usage.f_bfree) * usage.f_frsize,
-            labels_base | {"system.filesystem.state": "used"},
-        )
-
-        observations[1] = Observation(
-            usage.f_bavail * usage.f_frsize,
-            labels_base | {"system.filesystem.state": "free"},
-        )
-
-        observations[2] = Observation(
-            (usage.f_bfree - usage.f_bavail) * usage.f_frsize,
-            labels_base | {"system.filesystem.state": "reserved"},
-        )
-
-        yield observations
-
-
 def instrument_system_metrics(meter_provider: MeterProvider) -> None:
     """
     Summary
     -------
-    registers filesystem and process metrics with the provider
+    registers process metrics with the provider
 
     Parameters
     ----------
@@ -80,15 +30,7 @@ def instrument_system_metrics(meter_provider: MeterProvider) -> None:
         "cpython.gc.collections": None,
         "process.runtime.thread_count": None,
         "process.runtime.cpu.utilization": None,
-        "system.filesystem.usage": None,
     }
-
-    meter_provider.get_meter(__name__).create_observable_up_down_counter(
-        "system.filesystem.usage",
-        [get_filesystem_usage()],
-        "By",
-        "System filesystem usage",
-    )
 
     system_metrics_instrumentor = SystemMetricsInstrumentor(config=system_metrics_config)
     system_metrics_instrumentor.instrument(meter_provider=meter_provider)
