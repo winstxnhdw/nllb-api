@@ -1,13 +1,13 @@
 from typing import Annotated, get_args
 
-from litestar import Controller, Response, delete, get, post, put
+from litestar import Controller, Response, delete, get, put
 from litestar.openapi.spec.example import Example
 from litestar.params import Parameter
 from litestar.response.sse import ServerSentEvent
-from litestar.status_codes import HTTP_200_OK, HTTP_204_NO_CONTENT, HTTP_304_NOT_MODIFIED
+from litestar.status_codes import HTTP_204_NO_CONTENT, HTTP_304_NOT_MODIFIED
 
 from server.guards import requires_secret
-from server.schemas.v1 import Tokens, Translated, Translation
+from server.schemas.v1 import Tokens, Translated
 from server.typedefs import AppState, Language
 
 
@@ -105,15 +105,6 @@ class TranslatorController(Controller):
         the GET variant of the `/translator` route
         """
         return Translated(result=state.translator.translate(text, source, target))
-
-    @post(status_code=HTTP_200_OK, sync_to_thread=True, deprecated=True)
-    def translator_post(self, state: AppState, data: Translation) -> Translated:
-        """
-        Summary
-        -------
-        the POST variant of the `/translator` route
-        """
-        return Translated(result=state.translator.translate(data.text, data.source, data.target))
 
     @get("/stream", sync_to_thread=True)
     def translator_stream(

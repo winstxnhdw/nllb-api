@@ -113,16 +113,40 @@ def get_meter_provider(*, otlp_service_name: str, otlp_service_instance_id: str)
     meter_provider (MeterProvider)
         the configured MeterProvider instance
     """
-    resource = Resource({SERVICE_NAME: otlp_service_name, SERVICE_INSTANCE_ID: otlp_service_instance_id})
+    bucket_aggregation = (
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.075,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1,
+        2.5,
+        3,
+        3.5,
+        4,
+        4.5,
+        5,
+        7.5,
+        10,
+        20,
+        30,
+        60,
+    )
 
-    bucket_aggregation = ExplicitBucketHistogramAggregation(
-        boundaries=(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10, 20, 30, 60)
+    resource = Resource({SERVICE_NAME: otlp_service_name, SERVICE_INSTANCE_ID: otlp_service_instance_id})
+    view = View(
+        instrument_name="http.server.request.duration",
+        aggregation=ExplicitBucketHistogramAggregation(bucket_aggregation),
     )
 
     meter_provider = MeterProvider(
         [PeriodicExportingMetricReader(OTLPMetricExporter())],
         resource.merge(OTELResourceDetector().detect()),
-        views=[View(instrument_name="http.server.request.duration", aggregation=bucket_aggregation)],
+        views=[view],
     )
 
     instrument_system_metrics(meter_provider)

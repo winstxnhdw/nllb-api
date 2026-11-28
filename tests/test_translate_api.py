@@ -18,10 +18,6 @@ from pytest import mark
 from server.typedefs.language import Language
 
 
-async def translate_post(client: AsyncTestClient[Litestar], text: str, source: str, target: str) -> Response:
-    return await client.post("/v4/translator", json={"text": text, "source": source, "target": target})
-
-
 async def translate_get(client: AsyncTestClient[Litestar], text: str, source: str, target: str) -> Response:
     return await client.get("/v4/translator", params={"text": text, "source": source, "target": target})
 
@@ -83,7 +79,6 @@ async def test_model_loading(client: AsyncTestClient[Litestar], auth_token: str)
     assert response.status_code == HTTP_401_UNAUTHORIZED
 
 
-@mark.parametrize("translate", [translate_post, translate_get])
 @mark.parametrize(
     ("text", "source", "target", "translation"),
     [
@@ -98,13 +93,12 @@ async def test_model_loading(client: AsyncTestClient[Litestar], auth_token: str)
 )
 async def test_translate_api(
     session_client: AsyncTestClient[Litestar],
-    translate: Callable[[AsyncTestClient[Litestar], str, str, str], Awaitable[Response]],
     text: str,
     source: Language,
     target: Language,
     translation: set[str],
 ) -> None:
-    response = await translate(session_client, text, source, target)
+    response = await translate_get(session_client, text, source, target)
     assert response.json().get("result") in translation
 
 
@@ -113,7 +107,7 @@ async def test_translate_stream_api(session_client: AsyncTestClient[Litestar]) -
     assert response.headers["Content-Type"] == "text/event-stream; charset=utf-8"
 
 
-@mark.parametrize("translate", [translate_post, translate_get, translate_stream])
+@mark.parametrize("translate", [translate_get, translate_stream])
 @mark.parametrize(
     ("text", "source", "target"),
     [("Hello, world!", "", "spa_Latn"), ("Hello, world!", "eng_Latn", ""), ("", "eng_Latn", "spa_Latn")],
@@ -132,8 +126,8 @@ async def test_translate_with_empty_fields(
 async def test_parallelism(session_client: AsyncTestClient[Litestar]) -> None:
     async with TaskGroup() as task_group:
         tasks = [
-            task_group.create_task(translate_post(session_client, "Hello, world!", "eng_Latn", "spa_Latn"))
-            for _ in range(3)
+            task_group.create_task(translate_get(session_client, f"Hello, world! {index}", "eng_Latn", "spa_Latn"))
+            for index in range(3)
         ]
 
     assert all(task.result().status_code == HTTP_200_OK for task in tasks)
