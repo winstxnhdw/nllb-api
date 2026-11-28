@@ -62,7 +62,7 @@ class ConsulPlugin(InitPlugin):
             scheme=consul_service_scheme,
             host=consul_service_address,
             port=consul_service_port,
-            path=f"{server_root_path}{health.paths.pop()}",
+            path=f"{server_root_path}{next(iter(health.paths))}",
         )
 
         health_check = {
