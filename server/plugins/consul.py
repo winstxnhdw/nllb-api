@@ -9,6 +9,9 @@ from yarl import URL
 from server.api import health
 
 
+class MissingAppNameError(Exception): ...
+
+
 class ConsulPlugin(InitPlugin):
     """
     Summary
@@ -17,9 +20,6 @@ class ConsulPlugin(InitPlugin):
 
     Parameters
     ----------
-    app_name (str)
-        the name of the application
-
     app_id (str)
         the ID of the application instance
 
@@ -47,7 +47,6 @@ class ConsulPlugin(InitPlugin):
     def __init__(
         self,
         *,
-        app_name: str,
         app_id: str,
         consul_http_addr: str,
         consul_service_address: str,
@@ -80,7 +79,6 @@ class ConsulPlugin(InitPlugin):
         self.consul_base_url = URL(consul_http_addr) / "v1/agent/service/"
         self.consul_headers = consul_headers
         self.payload = {
-            "Name": app_name,
             "ID": self.app_id,
             "Tags": ["prometheus"],
             "Address": consul_service_address,
@@ -109,5 +107,9 @@ class ConsulPlugin(InitPlugin):
                 pass
 
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        if app_config.openapi_config is None:
+            raise MissingAppNameError
+
+        self.payload["Name"] = app_config.openapi_config.title
         app_config.lifespan.append(self.lifespan)
         return app_config

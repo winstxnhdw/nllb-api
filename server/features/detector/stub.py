@@ -1,4 +1,4 @@
-from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 from language import Prediction
 from server.features.detector.protocol import LanguageDetectorProtocol
@@ -49,4 +49,4 @@ class LanguageDetectorStub(LanguageDetectorProtocol):
             f"lingua_confidence_threshold@{lingua_confidence_threshold}"
         )
 
-        return SimpleNamespace({"language": language, "confidence": 1.0})  # pyright: ignore [reportReturnType]
+        return create_autospec(Prediction, instance=True, spec_set=True, language=language, confidence=1.0)

@@ -1,5 +1,8 @@
 from collections.abc import Iterator
 from typing import Self
+from unittest.mock import create_autospec
+
+from ctranslate2 import Translator as CTranslator
 
 from server.features.translator.protocol import TranslatorProtocol
 from server.typedefs import Language
@@ -13,6 +16,9 @@ class TranslatorStub(TranslatorProtocol):
 
     Methods
     -------
+    get_translator() -> CTranslator
+        get the stub CTranslate2 translator
+
     translate_generator(text: str, source_language: Language, target_language: Language) -> Iterator[str]
         translate the input from the source language to the target language tokens
 
@@ -32,11 +38,35 @@ class TranslatorStub(TranslatorProtocol):
         count the number of tokens in the input text
     """
 
+    def __init__(self) -> None:
+        self.translator = create_autospec(
+            CTranslator,
+            instance=True,
+            spec_set=True,
+            num_active_batches=0,
+            num_queued_batches=0,
+            num_translators=0,
+            model_is_loaded=False,
+        )
+
     def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_) -> None:
         pass
+
+    def get_translator(self) -> CTranslator:
+        """
+        Summary
+        -------
+        gets the stub CTranslate2 translator
+
+        Returns
+        -------
+        translator (CTranslator)
+            the stub CTranslate2 translator
+        """
+        return self.translator
 
     def unload_model(self, *, to_cpu: bool) -> bool:
         """

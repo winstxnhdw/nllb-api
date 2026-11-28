@@ -1,36 +1,34 @@
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
 from os import statvfs
 from pathlib import Path
 
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.instrumentation.system_metrics import SystemMetricsInstrumentor
-from opentelemetry.metrics import CallbackOptions, Meter, Observation, set_meter_provider
+from opentelemetry.metrics import CallbackOptions, Observation, set_meter_provider
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import SERVICE_INSTANCE_ID, SERVICE_NAME, OTELResourceDetector, Resource
 
 
-def get_system_filesystem_usage(_: CallbackOptions) -> Iterable[Observation]:
+def get_filesystem_usage() -> Generator[Iterable[Observation], CallbackOptions]:
     """
     Summary
     -------
     callback function to observe system filesystem usage metrics
 
-    Parameters
-    ----------
-    options (CallbackOptions)
-        callback options
-
     Yields
     ------
-    observation (Observation)
-        an observation of filesystem usage with associated labels
+    observations (Iterable[Observation])
+        filesystem usage observations with associated labels
     """
-    with Path("/proc/mounts").open() as mounts:
-        mount = next(root_mount for mount in mounts if (root_mount := mount.split())[1] == "/")
+    observations = [Observation(0)] * 3
 
-    usage = statvfs("/")
-    device, mountpoint, filesystem_type, filesystem_mode, *__ = mount
+    with Path("/proc/mounts").open() as mounts:
+        device, mountpoint, filesystem_type, filesystem_mode, *__ = next(
+            mount for line in mounts if (mount := line.split(maxsplit=4))[1] == "/"
+        )
+
     labels_base = {
         "system.filesystem.device": device,
         "system.filesystem.mountpoint": mountpoint,
@@ -38,14 +36,62 @@ def get_system_filesystem_usage(_: CallbackOptions) -> Iterable[Observation]:
         "system.filesystem.mode": filesystem_mode,
     }
 
-    labels_used = {**labels_base, "system.filesystem.state": "used"}
-    yield Observation(usage.f_bfree, labels_used)
+    while True:
+        usage = statvfs("/")
 
-    labels_free = {**labels_base, "system.filesystem.state": "free"}
-    yield Observation(usage.f_bavail, labels_free)
+        observations[0] = Observation(
+            (usage.f_blocks - usage.f_bfree) * usage.f_frsize,
+            labels_base | {"system.filesystem.state": "used"},
+        )
 
-    labels_reserved = {**labels_base, "system.filesystem.state": "reserved"}
-    yield Observation(usage.f_bsize * (usage.f_blocks - usage.f_bfree - usage.f_bavail), labels_reserved)
+        observations[1] = Observation(
+            usage.f_bavail * usage.f_frsize,
+            labels_base | {"system.filesystem.state": "free"},
+        )
+
+        observations[2] = Observation(
+            (usage.f_bfree - usage.f_bavail) * usage.f_frsize,
+            labels_base | {"system.filesystem.state": "reserved"},
+        )
+
+        yield observations
+
+
+def instrument_system_metrics(meter_provider: MeterProvider) -> None:
+    """
+    Summary
+    -------
+    registers filesystem and process metrics with the provider
+
+    Parameters
+    ----------
+    meter_provider (MeterProvider)
+        the provider used to register the metrics
+    """
+    system_metrics_config = {
+        "process.cpu.time": ["user", "system"],
+        "process.cpu.utilization": None,
+        "process.memory.usage": None,
+        "process.memory.virtual": None,
+        "process.open_file_descriptor.count": None,
+        "process.runtime.memory": ["rss", "vms"],
+        "process.runtime.cpu.time": ["user", "system"],
+        "process.runtime.gc_count": None,
+        "cpython.gc.collections": None,
+        "process.runtime.thread_count": None,
+        "process.runtime.cpu.utilization": None,
+        "system.filesystem.usage": None,
+    }
+
+    meter_provider.get_meter(__name__).create_observable_up_down_counter(
+        "system.filesystem.usage",
+        [get_filesystem_usage()],
+        "By",
+        "System filesystem usage",
+    )
+
+    system_metrics_instrumentor = SystemMetricsInstrumentor(config=system_metrics_config)
+    system_metrics_instrumentor.instrument(meter_provider=meter_provider)
 
 
 def get_meter_provider(*, otlp_service_name: str, otlp_service_instance_id: str) -> MeterProvider:
@@ -67,34 +113,19 @@ def get_meter_provider(*, otlp_service_name: str, otlp_service_instance_id: str)
     meter_provider (MeterProvider)
         the configured MeterProvider instance
     """
-    system_metrics_config = {
-        "process.cpu.time": ["user", "system"],
-        "process.cpu.utilization": None,
-        "process.memory.usage": None,
-        "process.memory.virtual": None,
-        "process.runtime.memory": ["rss", "vms"],
-        "process.runtime.cpu.time": ["user", "system"],
-        "process.runtime.gc_count": None,
-        "cpython.gc.collections": None,
-        "process.runtime.thread_count": None,
-        "process.runtime.cpu.utilization": None,
-        "system.filesystem.usage": None,
-    }
-
     resource = Resource({SERVICE_NAME: otlp_service_name, SERVICE_INSTANCE_ID: otlp_service_instance_id})
-    merged_resource = resource.merge(OTELResourceDetector().detect())
-    meter_provider = MeterProvider([PeriodicExportingMetricReader(OTLPMetricExporter())], merged_resource)
-    system_metrics_instrumentor = SystemMetricsInstrumentor(config=system_metrics_config)
-    system_metrics_instrumentor.instrument(meter_provider=meter_provider)
 
-    if isinstance(meter := system_metrics_instrumentor._meter, Meter):
-        meter.create_observable_up_down_counter(
-            "system.filesystem.usage",
-            [get_system_filesystem_usage],
-            "By",
-            "System filesystem usage",
-        )
+    bucket_aggregation = ExplicitBucketHistogramAggregation(
+        boundaries=(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10, 20, 30, 60)
+    )
 
+    meter_provider = MeterProvider(
+        [PeriodicExportingMetricReader(OTLPMetricExporter())],
+        resource.merge(OTELResourceDetector().detect()),
+        views=[View(instrument_name="http.server.request.duration", aggregation=bucket_aggregation)],
+    )
+
+    instrument_system_metrics(meter_provider)
     set_meter_provider(meter_provider)
 
     return meter_provider

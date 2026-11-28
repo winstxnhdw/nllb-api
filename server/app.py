@@ -18,7 +18,7 @@ from server.api import health, v4
 from server.config import Config
 from server.lifespans import load_language_detector, load_translator_model
 from server.plugins import ConsulPlugin
-from server.telemetry import get_log_handler, get_meter_provider, get_tracer_provider
+from server.telemetry import TranslatorMetricsPlugin, get_log_handler, get_meter_provider, get_tracer_provider
 
 
 def exception_handler(logger: Logger, _, exception: Exception) -> Response[dict[str, str]]:
@@ -66,7 +66,7 @@ def extract_cors_values(string: str) -> list[str]:
     strings (list[str])
         the list of strings
     """
-    return [stripped_chunk for chunk in string.split(",") if (stripped_chunk := chunk.strip())]
+    return list(filter(None, map(str.strip, string.split(","))))
 
 
 def app(config: Config | None = None) -> Litestar:
@@ -134,16 +134,17 @@ def app(config: Config | None = None) -> Litestar:
         handler = get_log_handler(otlp_service_name=app_name, otlp_service_instance_id=app_id)
         logger.addHandler(handler)
         getLogger("granian.access").addHandler(handler)
+
         opentelemetry_config = OpenTelemetryConfig(
             tracer_provider=get_tracer_provider(otlp_service_name=app_name, otlp_service_instance_id=app_id),
             meter_provider=get_meter_provider(otlp_service_name=app_name, otlp_service_instance_id=app_id),
         )
 
         plugins.append(OpenTelemetryPlugin(opentelemetry_config))
+        plugins.append(TranslatorMetricsPlugin(opentelemetry_config))
 
     if config.consul_http_addr and config.consul_service_address:
         consul_plugin = ConsulPlugin(
-            app_name=app_name,
             app_id=app_id,
             consul_http_addr=config.consul_http_addr,
             consul_service_address=config.consul_service_address,

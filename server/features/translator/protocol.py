@@ -1,6 +1,8 @@
 from collections.abc import Iterator
 from typing import Protocol, Self
 
+from ctranslate2 import Translator as CTranslator
+
 from server.typedefs import Language
 
 
@@ -12,6 +14,9 @@ class TranslatorProtocol(Protocol):
 
     Methods
     -------
+    get_translator() -> CTranslator
+        get the underlying CTranslate2 translator
+
     translate(text: str, source_language: Language, target_language: Language) -> str
         translate the input from the source language to the target language
 
@@ -31,6 +36,19 @@ class TranslatorProtocol(Protocol):
     def __enter__(self) -> Self: ...
 
     def __exit__(self, *_) -> None: ...
+
+    def get_translator(self) -> CTranslator:
+        """
+        Summary
+        -------
+        gets the underlying CTranslate2 translator
+
+        Returns
+        -------
+        translator (CTranslator)
+            the underlying CTranslate2 translator
+        """
+        ...
 
     def unload_model(self, *, to_cpu: bool) -> bool:
         """

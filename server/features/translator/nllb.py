@@ -19,6 +19,9 @@ class Translator(TranslatorProtocol):
 
     Methods
     -------
+    get_translator() -> CTranslator
+        get the underlying CTranslate2 translator
+
     translate_generator(text: str, source_language: Language, target_language: Language) -> Iterator[str]
         translate the input from the source language to the target language tokens
 
@@ -51,6 +54,19 @@ class Translator(TranslatorProtocol):
     def __exit__(self, *_) -> None:
         del self.tokeniser
         del self.translator
+
+    def get_translator(self) -> CTranslator:
+        """
+        Summary
+        -------
+        gets the underlying CTranslate2 translator
+
+        Returns
+        -------
+        translator (CTranslator)
+            the underlying CTranslate2 translator
+        """
+        return self.translator
 
     def unload_model(self, *, to_cpu: bool) -> bool:
         """

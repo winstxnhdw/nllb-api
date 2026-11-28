@@ -24,6 +24,9 @@ class AsyncTranslationResult:
 
 class Translator:
     model_is_loaded: bool
+    num_active_batches: int
+    num_queued_batches: int
+    num_translators: int
 
     def __init__(
         self,
