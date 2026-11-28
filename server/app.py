@@ -87,7 +87,7 @@ def app(config: Config | None = None) -> Litestar:
 
     openapi_config = OpenAPIConfig(
         title=app_name,
-        version="4.2.0",
+        version="4.3.0",
         description=description,
         use_handler_docstrings=True,
         servers=[Server(url=config.server_root_path)],

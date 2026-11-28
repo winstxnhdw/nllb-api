@@ -33,4 +33,3 @@ jobs:
         env:
           GRAFANA_SERVER: ${{ secrets.GRAFANA_URL }}
           GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
-          GRAFANA_STACK_ID: ${{ vars.GRAFANA_STACK_ID }}
