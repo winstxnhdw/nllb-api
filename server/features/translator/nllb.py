@@ -247,10 +247,7 @@ class Translator(TranslatorProtocol):
                 asynchronous=True,
             )
 
-            while True:
-                if (result := await queue.get()) is None:
-                    break
-
+            while (result := await queue.get()) is not None:
                 yield result
 
     async def translate(
