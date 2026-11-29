@@ -108,13 +108,12 @@ class Translator(TranslatorProtocol):
         count the number of tokens in the input text
     """
 
-    __slots__ = ("decoder", "semaphore", "tokeniser", "translator", "use_cuda")
+    __slots__ = ("semaphore", "tokeniser", "translator", "use_cuda")
 
     def __init__(self, translator: CTranslator, tokeniser: Tokenizer, *, use_cuda: bool) -> None:
         self.tokeniser = tokeniser
         self.translator = translator
         self.use_cuda = use_cuda
-        self.decoder = DecodeStream(skip_special_tokens=True)
         self.semaphore = Semaphore(translator.num_translators)
 
     def __enter__(self) -> Self:
@@ -327,6 +326,7 @@ class Translator(TranslatorProtocol):
         translated_text (AsyncIterator[str])
             the translated text
         """
+        decoder = DecodeStream(skip_special_tokens=True)
         generator = self.translate_generator(
             text,
             source_language,
@@ -334,7 +334,7 @@ class Translator(TranslatorProtocol):
             cancellation_token=cancellation_token,
         )
 
-        return (chunk async for token in generator if (chunk := self.decoder.step(self.tokeniser, token)) is not None)
+        return (chunk async for token in generator if (chunk := decoder.step(self.tokeniser, token)) is not None)
 
 
 def get_translator(
