@@ -19,7 +19,7 @@ def huggingface_download(repository: str) -> str:
     -------
     repository_path (str) : local path to the downloaded repository
     """
-    if isinstance(cached_file := try_to_load_from_cache(repository, "tokenizer.json"), str):
+    if isinstance(cached_file := try_to_load_from_cache(repository, "model.bin"), str):
         return str(Path(cached_file).parent)
 
     return snapshot_download(

@@ -49,7 +49,7 @@ async def unload_model(client: AsyncTestClient[Litestar], *, auth_token: str, to
 async def test_token_count(session_client: AsyncTestClient[Litestar]) -> None:
     response = await count_tokens(session_client, "Hello, world!")
     assert response.status_code == HTTP_200_OK
-    assert response.json() == {"length": 7}
+    assert response.json() == {"length": 6}
 
 
 @given(text=hypothesis_text(min_size=1))
@@ -102,7 +102,30 @@ async def test_translate_api(
     assert response.json().get("result") in translation
 
 
-async def test_translate_stream_api(session_client: AsyncTestClient[Litestar]) -> None:
+@mark.parametrize(
+    ("text", "source", "target"),
+    [
+        ("Hello, world!", "eng_Latn", "spa_Latn"),
+        ("See you soon.", "eng_Latn", "jpn_Jpan"),
+        ("我是一名软件工程师！", "zho_Hans", "spa_Latn"),  # noqa: RUF001
+        ("مرحبا، كيف حالك؟", "arb_Arab", "eng_Latn"),
+        ("Please include the emoji 🪼 in your message.", "eng_Latn", "fra_Latn"),
+    ],
+)
+async def test_translate_stream_api(
+    session_client: AsyncTestClient[Litestar],
+    text: str,
+    source: str,
+    target: str,
+) -> None:
+    response = await translate_stream(session_client, text, source, target)
+    chunks = (line.removeprefix("data: ") for line in response.text.splitlines() if line.startswith("data: "))
+    translated = await translate_get(session_client, text, source, target)
+
+    assert "".join(chunks) == translated.json()["result"]
+
+
+async def test_translate_stream_api_headers(session_client: AsyncTestClient[Litestar]) -> None:
     response = await translate_stream(session_client, "Hello, world!", "eng_Latn", "spa_Latn")
     assert response.headers["Content-Type"] == "text/event-stream; charset=utf-8"
 

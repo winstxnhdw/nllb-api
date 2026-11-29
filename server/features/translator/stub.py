@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from threading import Event
 from typing import Self
 from unittest.mock import create_autospec
@@ -176,7 +176,7 @@ class TranslatorStub(TranslatorProtocol):
         target_language: Language,
         *,
         cancellation_token: Event,
-    ) -> AsyncIterator[str]:
+    ) -> AsyncGenerator[str]:
         """
         Summary
         -------
@@ -201,12 +201,9 @@ class TranslatorStub(TranslatorProtocol):
         translated_text (AsyncIterator[str])
             the translated text until cancellation is signalled
         """
+        if cancellation_token.is_set():
+            return
 
-        async def generator() -> AsyncIterator[str]:
-            for word in text.split():
-                if cancellation_token.is_set():
-                    break
-
-                yield f"{word} from {source_language} to {target_language}"
-
-        return generator()
+        yield text
+        yield source_language
+        yield target_language

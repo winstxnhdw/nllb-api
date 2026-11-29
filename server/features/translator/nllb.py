@@ -6,7 +6,7 @@ from typing import Self
 
 from ctranslate2 import GenerationStepResult
 from ctranslate2 import Translator as CTranslator
-from tokenizers import Tokenizer
+from sentencepiece import SentencePieceProcessor
 
 from server.features.translator.protocol import TranslatorProtocol
 from server.features.translator.stub import TranslatorStub
@@ -19,14 +19,6 @@ class TranslatorCallback:
     Summary
     -------
     a callback that queues translation steps on the event loop and checks for cancellation
-
-    Parameters
-    ----------
-    queue (Queue[GenerationStepResult])
-        the queue to receive translation steps
-
-    event (Event)
-        the event used to signal cancellation
     """
 
     __slots__ = ("event", "loop", "queue")
@@ -43,21 +35,6 @@ class TranslatorCallback:
         self.event.set()
 
     def __call__(self, step: GenerationStepResult) -> bool:
-        """
-        Summary
-        -------
-        queue the translation step on the event loop unless translation has been cancelled
-
-        Parameters
-        ----------
-        step (GenerationStepResult)
-            the current translation step
-
-        Returns
-        -------
-        should_stop (bool)
-            whether translation should stop due to cancellation
-        """
         if self.event.is_set():
             self.loop.call_soon_threadsafe(self.queue.put_nowait, None)
             return True
@@ -114,10 +91,10 @@ class Translator(TranslatorProtocol):
         count the number of tokens in the input text
     """
 
-    __slots__ = ("semaphore", "tokeniser", "translator", "use_cuda")
+    __slots__ = ("encoder", "semaphore", "translator", "use_cuda")
 
-    def __init__(self, translator: CTranslator, tokeniser: Tokenizer, *, use_cuda: bool) -> None:
-        self.tokeniser = tokeniser
+    def __init__(self, translator: CTranslator, encoder: SentencePieceProcessor, *, use_cuda: bool) -> None:
+        self.encoder = encoder
         self.translator = translator
         self.use_cuda = use_cuda
         self.semaphore = Semaphore(translator.num_translators)
@@ -126,7 +103,7 @@ class Translator(TranslatorProtocol):
         return self
 
     def __exit__(self, *_) -> None:
-        del self.tokeniser
+        del self.encoder
         del self.translator
 
     def get_translator(self) -> CTranslator:
@@ -202,7 +179,7 @@ class Translator(TranslatorProtocol):
         token_count (int)
             the number of tokens that will be sent to the translator
         """
-        return len(self.tokeniser.encode(text, add_special_tokens=False)) + 2
+        return len(self.encoder.encode(text)) + 2
 
     async def translate_stream(
         self,
@@ -237,7 +214,9 @@ class Translator(TranslatorProtocol):
         """
         queue: Queue[str | None] = Queue()
         target_prefix = (target_language,)
-        source = (source_language, *self.tokeniser.encode(text, add_special_tokens=False).tokens, "</s>")
+        source: list[str] = self.encoder.encode(text, out_type=str)
+        source.insert(0, source_language)
+        source.append("</s>")
 
         async with self.semaphore:
             with TranslatorCallback(queue=queue, event=cancellation_token) as callback:
@@ -257,11 +236,11 @@ class Translator(TranslatorProtocol):
                 if await queue.get() is None:
                     return
 
-                if (start_text := await queue.get()) is not None:
-                    yield start_text.removeprefix("▁")
-
-                else:
+                if (start_text := await queue.get()) is None:
                     return
+
+                if start_text != "▁":
+                    yield start_text.removeprefix("▁")
 
                 while (result := await queue.get()) is not None:
                     yield result.replace("▁", " ")
@@ -347,7 +326,7 @@ def get_translator(
         return TranslatorStub()
 
     model_path = huggingface_download(repository)
-    tokeniser = Tokenizer.from_file(str(Path(model_path) / "tokenizer.json"))
+    encoder = SentencePieceProcessor(model_file=str(Path(model_path) / "sentencepiece.bpe.model"))
     translator = CTranslator(
         model_path,
         "cuda" if use_cuda else "cpu",
@@ -356,4 +335,4 @@ def get_translator(
         max_queued_batches=-1,
     )
 
-    return Translator(translator, tokeniser, use_cuda=use_cuda)
+    return Translator(translator, encoder, use_cuda=use_cuda)
