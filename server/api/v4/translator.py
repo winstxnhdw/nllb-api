@@ -1,6 +1,8 @@
+from threading import Event
 from typing import Annotated, get_args
 
 from litestar import Controller, Response, delete, get, put
+from litestar.background_tasks import BackgroundTask
 from litestar.openapi.spec.example import Example
 from litestar.params import Parameter
 from litestar.response.sse import ServerSentEvent
@@ -69,8 +71,8 @@ class TranslatorController(Controller):
         """
         return Tokens(length=state.translator.count_tokens(text))
 
-    @get(cache=True, sync_to_thread=True)
-    def translator_get(
+    @get(cache=True)
+    async def translator_get(
         self,
         state: AppState,
         text: Annotated[
@@ -104,10 +106,10 @@ class TranslatorController(Controller):
         -------
         the GET variant of the `/translator` route
         """
-        return Translated(result=state.translator.translate(text, source, target))
+        return Translated(result=await state.translator.translate(text, source, target, cancellation_token=Event()))
 
-    @get("/stream", sync_to_thread=True)
-    def translator_stream(
+    @get("/stream")
+    async def translator_stream(
         self,
         state: AppState,
         text: Annotated[
@@ -144,4 +146,10 @@ class TranslatorController(Controller):
         -------
         the `/translator/stream` returns a Server-Sent Event stream of the translation
         """
-        return ServerSentEvent(state.translator.translate_stream(text, source, target), event_type=event_type)
+        cancellation_token = Event()
+
+        return ServerSentEvent(
+            await state.translator.translate_stream(text, source, target, cancellation_token=cancellation_token),
+            event_type=event_type,
+            background=BackgroundTask(cancellation_token.set),
+        )

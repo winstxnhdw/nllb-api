@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
+from threading import Event
 from typing import Protocol, Self
 
 from ctranslate2 import Translator as CTranslator
@@ -17,10 +18,12 @@ class TranslatorProtocol(Protocol):
     get_translator() -> CTranslator
         get the underlying CTranslate2 translator
 
-    translate(text: str, source_language: Language, target_language: Language) -> str
+    translate(text: str, source_language: Language, target_language: Language, *, cancellation_token: Event) -> str
         translate the input from the source language to the target language
 
-    translate_stream(text: str, source_language: Language, target_language: Language) -> Iterator[str]
+    translate_stream(
+        text: str, source_language: Language, target_language: Language, *, cancellation_token: Event
+    ) -> AsyncIterator[str]
         streams the translation input from the source language to the target language
 
     unload_model(to_cpu: bool) -> bool
@@ -104,7 +107,14 @@ class TranslatorProtocol(Protocol):
         """
         ...
 
-    def translate(self, text: str, source_language: Language, target_language: Language) -> str:
+    async def translate(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> str:
         """
         Summary
         -------
@@ -121,6 +131,9 @@ class TranslatorProtocol(Protocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
         translated_text (str)
@@ -128,7 +141,14 @@ class TranslatorProtocol(Protocol):
         """
         ...
 
-    def translate_stream(self, text: str, source_language: Language, target_language: Language) -> Iterator[str]:
+    async def translate_stream(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncIterator[str]:
         """
         Summary
         -------
@@ -145,9 +165,12 @@ class TranslatorProtocol(Protocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
-        translated_text (Iterator[str])
+        translated_text (AsyncIterator[str])
             the translated text
         """
         ...

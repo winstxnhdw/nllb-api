@@ -1,14 +1,63 @@
-from collections.abc import Iterator
+from asyncio import Queue, get_running_loop
+from collections.abc import AsyncGenerator, AsyncIterator
 from pathlib import Path
+from threading import Event
 from typing import Self
 
+from ctranslate2 import GenerationStepResult
 from ctranslate2 import Translator as CTranslator
 from tokenizers import Tokenizer
+from tokenizers.decoders import DecodeStream
 
 from server.features.translator.protocol import TranslatorProtocol
 from server.features.translator.stub import TranslatorStub
 from server.typedefs import Language
 from server.utils import huggingface_download
+
+
+class TranslatorCallback:
+    """
+    Summary
+    -------
+    a callback that queues translation steps on the event loop and checks for cancellation
+
+    Parameters
+    ----------
+    queue (Queue[GenerationStepResult])
+        the queue to receive translation steps
+
+    event (Event)
+        the event used to signal cancellation
+    """
+
+    __slots__ = ("event", "loop", "queue")
+
+    def __init__(self, *, queue: Queue[GenerationStepResult], event: Event) -> None:
+        self.event = event
+        self.queue = queue
+        self.loop = get_running_loop()
+
+    def __call__(self, step: GenerationStepResult) -> bool:
+        """
+        Summary
+        -------
+        queue the translation step on the event loop unless translation has been cancelled
+
+        Parameters
+        ----------
+        step (GenerationStepResult)
+            the current translation step
+
+        Returns
+        -------
+        should_stop (bool)
+            whether translation should stop due to cancellation
+        """
+        if self.event.is_set():
+            return True
+
+        self.loop.call_soon_threadsafe(self.queue.put_nowait, step)
+        return False
 
 
 class Translator(TranslatorProtocol):
@@ -22,13 +71,31 @@ class Translator(TranslatorProtocol):
     get_translator() -> CTranslator
         get the underlying CTranslate2 translator
 
-    translate_generator(text: str, source_language: Language, target_language: Language) -> Iterator[str]
+    translate_generator(
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncGenerator[int]
         translate the input from the source language to the target language tokens
 
-    translate(text: str, source_language: Language, target_language: Language) -> str
+    translate(
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> str
         translate the input from the source language to the target language
 
-    translate_stream(text: str, source_language: Language, target_language: Language) -> Iterator[str]
+    translate_stream(
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncIterator[str]
         streams the translation input from the source language to the target language
 
     unload_model(to_cpu: bool) -> bool
@@ -41,12 +108,13 @@ class Translator(TranslatorProtocol):
         count the number of tokens in the input text
     """
 
-    __slots__ = ("tokeniser", "translator", "use_cuda")
+    __slots__ = ("decoder", "tokeniser", "translator", "use_cuda")
 
     def __init__(self, translator: CTranslator, tokeniser: Tokenizer, *, use_cuda: bool) -> None:
         self.tokeniser = tokeniser
         self.translator = translator
         self.use_cuda = use_cuda
+        self.decoder = DecodeStream(skip_special_tokens=True)
 
     def __enter__(self) -> Self:
         return self
@@ -130,7 +198,14 @@ class Translator(TranslatorProtocol):
         """
         return len(self.tokeniser.encode(text)) + 1
 
-    def translate_generator(self, text: str, source_language: Language, target_language: Language) -> Iterator[int]:
+    async def translate_generator(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncGenerator[int]:
         """
         Summary
         -------
@@ -147,23 +222,43 @@ class Translator(TranslatorProtocol):
         target_language (Languages)
             the target languages
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
-        token_indices (Iterator[int]) : the translated tokens indices
+        token_indices (AsyncGenerator[int]) : the translated tokens indices
         """
+        queue: Queue[GenerationStepResult] = Queue()
         target_prefix = (target_language,)
-        results = self.translator.generate_tokens(
+
+        self.translator.translate_batch(
             (source_language, *self.tokeniser.encode(text).tokens),
             target_prefix,
+            beam_size=1,
             max_decoding_length=1024,
             sampling_temperature=0,
             no_repeat_ngram_size=3,
             suppress_sequences=(target_prefix,),
+            callback=TranslatorCallback(queue=queue, event=cancellation_token),
+            asynchronous=True,
         )
 
-        return (result.token_id for result in results if not result.is_last)
+        while True:
+            step = await queue.get()
+            yield step.token_id
 
-    def translate(self, text: str, source_language: Language, target_language: Language) -> str:
+            if step.is_last:
+                break
+
+    async def translate(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> str:
         """
         Summary
         -------
@@ -180,14 +275,31 @@ class Translator(TranslatorProtocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
         translated_text (str)
             the translated text
         """
-        return self.tokeniser.decode(tuple(self.translate_generator(text, source_language, target_language)))
+        generator = self.translate_generator(
+            text,
+            source_language,
+            target_language,
+            cancellation_token=cancellation_token,
+        )
 
-    def translate_stream(self, text: str, source_language: Language, target_language: Language) -> Iterator[str]:
+        return self.tokeniser.decode([token async for token in generator])
+
+    async def translate_stream(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncIterator[str]:
         """
         Summary
         -------
@@ -204,16 +316,22 @@ class Translator(TranslatorProtocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
-        translated_text (Iterator[str])
+        translated_text (AsyncIterator[str])
             the translated text
         """
-
-        return (
-            self.tokeniser.decode((token,))
-            for token in self.translate_generator(text, source_language, target_language)
+        generator = self.translate_generator(
+            text,
+            source_language,
+            target_language,
+            cancellation_token=cancellation_token,
         )
+
+        return (chunk async for token in generator if (chunk := self.decoder.step(self.tokeniser, token)) is not None)
 
 
 def get_translator(

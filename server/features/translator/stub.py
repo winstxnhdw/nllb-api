@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
+from threading import Event
 from typing import Self
 from unittest.mock import create_autospec
 
@@ -19,13 +20,22 @@ class TranslatorStub(TranslatorProtocol):
     get_translator() -> CTranslator
         get the stub CTranslate2 translator
 
-    translate_generator(text: str, source_language: Language, target_language: Language) -> Iterator[str]
-        translate the input from the source language to the target language tokens
-
-    translate(text: str, source_language: Language, target_language: Language) -> str
+    translate(
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> str
         translate the input from the source language to the target language
 
-    translate_stream(text: str, source_language: Language, target_language: Language) -> Iterator[str]
+    translate_stream(
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncIterator[str]
         streams the translation input from the source language to the target language
 
     unload_model(to_cpu: bool) -> bool
@@ -122,7 +132,14 @@ class TranslatorStub(TranslatorProtocol):
         """
         return len(text.split())
 
-    def translate(self, text: str, source_language: Language, target_language: Language) -> str:
+    async def translate(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> str:
         """
         Summary
         -------
@@ -139,14 +156,27 @@ class TranslatorStub(TranslatorProtocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
         translated_text (str)
-            the translated text
+            the translated text, or an empty string if cancelled
         """
+        if cancellation_token.is_set():
+            return ""
+
         return f"{text} from {source_language} to {target_language}"
 
-    def translate_stream(self, text: str, source_language: Language, target_language: Language) -> Iterator[str]:
+    async def translate_stream(
+        self,
+        text: str,
+        source_language: Language,
+        target_language: Language,
+        *,
+        cancellation_token: Event,
+    ) -> AsyncIterator[str]:
         """
         Summary
         -------
@@ -163,9 +193,20 @@ class TranslatorStub(TranslatorProtocol):
         target_language (Languages)
             the target language
 
+        cancellation_token (Event)
+            the event used to signal cancellation
+
         Returns
         -------
-        translated_text (Iterator[str])
-            the translated text
+        translated_text (AsyncIterator[str])
+            the translated text until cancellation is signalled
         """
-        yield from (f"{word} from {source_language} to {target_language}" for word in text.split())
+
+        async def generator() -> AsyncIterator[str]:
+            for word in text.split():
+                if cancellation_token.is_set():
+                    break
+
+                yield f"{word} from {source_language} to {target_language}"
+
+        return generator()
