@@ -37,6 +37,12 @@ class TranslatorCallback:
         self.queue = queue
         self.loop = get_running_loop()
 
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.event.set()
+
     def __call__(self, step: GenerationStepResult) -> bool:
         """
         Summary
@@ -235,20 +241,21 @@ class Translator(TranslatorProtocol):
         source = (source_language, *self.tokeniser.encode(text).tokens)
 
         async with self.semaphore:
-            self.translator.translate_batch(
-                (source,),
-                (target_prefix,),
-                beam_size=1,
-                max_decoding_length=1024,
-                sampling_temperature=0,
-                no_repeat_ngram_size=3,
-                suppress_sequences=(target_prefix,),
-                callback=TranslatorCallback(queue=queue, event=cancellation_token),
-                asynchronous=True,
-            )
+            with TranslatorCallback(queue=queue, event=cancellation_token) as callback:
+                self.translator.translate_batch(
+                    (source,),
+                    (target_prefix,),
+                    beam_size=1,
+                    max_decoding_length=1024,
+                    sampling_temperature=0,
+                    no_repeat_ngram_size=3,
+                    suppress_sequences=(target_prefix,),
+                    callback=callback,
+                    asynchronous=True,
+                )
 
-            while (result := await queue.get()) is not None:
-                yield result
+                while (result := await queue.get()) is not None:
+                    yield result
 
     async def translate(
         self,
