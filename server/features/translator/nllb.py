@@ -32,7 +32,7 @@ class TranslatorCallback:
 
     __slots__ = ("event", "loop", "queue")
 
-    def __init__(self, *, queue: Queue[GenerationStepResult], event: Event) -> None:
+    def __init__(self, *, queue: Queue[int | None], event: Event) -> None:
         self.event = event
         self.queue = queue
         self.loop = get_running_loop()
@@ -54,9 +54,10 @@ class TranslatorCallback:
             whether translation should stop due to cancellation
         """
         if self.event.is_set():
+            self.loop.call_soon_threadsafe(self.queue.put_nowait, None)
             return True
 
-        self.loop.call_soon_threadsafe(self.queue.put_nowait, step)
+        self.loop.call_soon_threadsafe(self.queue.put_nowait, None if step.is_last else step.token_id)
         return False
 
 
@@ -229,7 +230,7 @@ class Translator(TranslatorProtocol):
         -------
         token_indices (AsyncGenerator[int]) : the translated tokens indices
         """
-        queue: Queue[GenerationStepResult] = Queue()
+        queue: Queue[int | None] = Queue()
         target_prefix = (target_language,)
         source = (source_language, *self.tokeniser.encode(text).tokens)
 
@@ -247,11 +248,10 @@ class Translator(TranslatorProtocol):
             )
 
             while True:
-                step = await queue.get()
-                yield step.token_id
-
-                if step.is_last:
+                if (result := await queue.get()) is None:
                     break
+
+                yield result
 
     async def translate(
         self,
