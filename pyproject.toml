@@ -7,7 +7,7 @@ dependencies = [
     "ctranslate2>=4.9.1",
     "granian>=2.8.9",
     "litestar>=2.25.0",
-    "msgspec>=0.22.0",
+    "msgspec>=0.23.0",
     "uvloop>=0.23.0; sys_platform != 'win32'",
     "picologging>=0.9.3; python_version < '3.13'",
     "tokenizers>=0.23.3",
