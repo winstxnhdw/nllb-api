@@ -1,4 +1,4 @@
-from asyncio import Queue, get_running_loop
+from asyncio import Queue, Semaphore, get_running_loop
 from collections.abc import AsyncGenerator, AsyncIterator
 from pathlib import Path
 from threading import Event
@@ -108,13 +108,14 @@ class Translator(TranslatorProtocol):
         count the number of tokens in the input text
     """
 
-    __slots__ = ("decoder", "tokeniser", "translator", "use_cuda")
+    __slots__ = ("decoder", "semaphore", "tokeniser", "translator", "use_cuda")
 
     def __init__(self, translator: CTranslator, tokeniser: Tokenizer, *, use_cuda: bool) -> None:
         self.tokeniser = tokeniser
         self.translator = translator
         self.use_cuda = use_cuda
         self.decoder = DecodeStream(skip_special_tokens=True)
+        self.semaphore = Semaphore(translator.num_translators)
 
     def __enter__(self) -> Self:
         return self
@@ -231,25 +232,27 @@ class Translator(TranslatorProtocol):
         """
         queue: Queue[GenerationStepResult] = Queue()
         target_prefix = (target_language,)
+        source = (source_language, *self.tokeniser.encode(text).tokens)
 
-        self.translator.translate_batch(
-            (source_language, *self.tokeniser.encode(text).tokens),
-            target_prefix,
-            beam_size=1,
-            max_decoding_length=1024,
-            sampling_temperature=0,
-            no_repeat_ngram_size=3,
-            suppress_sequences=(target_prefix,),
-            callback=TranslatorCallback(queue=queue, event=cancellation_token),
-            asynchronous=True,
-        )
+        async with self.semaphore:
+            self.translator.translate_batch(
+                (source,),
+                (target_prefix,),
+                beam_size=1,
+                max_decoding_length=1024,
+                sampling_temperature=0,
+                no_repeat_ngram_size=3,
+                suppress_sequences=(target_prefix,),
+                callback=TranslatorCallback(queue=queue, event=cancellation_token),
+                asynchronous=True,
+            )
 
-        while True:
-            step = await queue.get()
-            yield step.token_id
+            while True:
+                step = await queue.get()
+                yield step.token_id
 
-            if step.is_last:
-                break
+                if step.is_last:
+                    break
 
     async def translate(
         self,
@@ -379,6 +382,7 @@ def get_translator(
         "cuda" if use_cuda else "cpu",
         compute_type="default" if testing else "auto",
         inter_threads=translator_threads,
+        max_queued_batches=-1,
     )
 
     return Translator(translator, tokeniser, use_cuda=use_cuda)
