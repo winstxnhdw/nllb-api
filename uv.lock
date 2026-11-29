@@ -672,6 +672,7 @@ dependencies = [
     { name = "opentelemetry-instrumentation-system-metrics" },
     { name = "sentencepiece" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
+    { name = "winloop", marker = "sys_platform == 'win32'" },
 ]
 
 [package.optional-dependencies]
@@ -704,9 +705,9 @@ requires-dist = [
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.2" },
     { name = "opentelemetry-instrumentation-asgi", specifier = ">=0.58b0" },
     { name = "opentelemetry-instrumentation-system-metrics", specifier = ">=0.58b0" },
-    { name = "picologging", marker = "python_full_version < '3.13'", specifier = ">=0.9.3" },
     { name = "sentencepiece", specifier = ">=0.2.3" },
     { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.23.0" },
+    { name = "winloop", marker = "sys_platform == 'win32'", specifier = ">=0.8.4" },
 ]
 provides-extras = ["cuda"]
 
@@ -1324,6 +1325,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9f/83/f421a077712c1e87603bfec62744c3cd3a2f4b47378025db3d740df9af0d/uvloop-0.23.0-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:12634f15e6625f78b3f2922f91404c4d7173487eba11746764153f556e9852dc", size = 4661763, upload-time = "2026-10-01T03:16:38.719Z" },
     { url = "https://files.pythonhosted.org/packages/f5/62/25dcaa6b7e7b48f82ce633854ce96597ab768f9650931f4f86c572de392c/uvloop-0.23.0-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:378188efbb1524f2219d05246a3e1e5907217848d2882144dff59585f1b81d55", size = 4421324, upload-time = "2026-10-01T03:16:40.488Z" },
     { url = "https://files.pythonhosted.org/packages/05/46/04628239b43dcef703af314202a3307d6060918e2d76aa86c5b1188f5551/uvloop-0.23.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:4b8e207c67d207a8608fec57e116511030af3495dc0109b8c333cf9cb412b16f", size = 4462501, upload-time = "2026-10-01T03:16:42.359Z" },
+]
+
+[[package]]
+name = "winloop"
+version = "0.8.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/ce/4479876d0fd97920ac682c9d5596130a3033741e3efcdf400dbc2ec375e6/winloop-0.8.4.tar.gz", hash = "sha256:16687656426839b025ac4d36d1167ea81340dfccb56ca27d504fb7916d6fedbb", size = 2856544, upload-time = "2026-11-20T02:04:52.798Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d7/83/9b6362b808fc6151020ac873effa27019431f8220646eb8fbe59d3daeff2/winloop-0.8.4-cp315-cp315-win_amd64.whl", hash = "sha256:3e80e3ef964b3e4b603a8aa36ac6cd535a4a5b52be03585e2cb11b8fced851fa", size = 735572, upload-time = "2026-11-20T02:04:46.334Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/0f/e0220006b646ebd4be7a4a686222ab431ebd886e88e018209b981d7399bf/winloop-0.8.4-cp315-cp315-win_arm64.whl", hash = "sha256:5ed64bd7a817159861259119023903b21bce1a818ab8df1d6d8d6721e83512b7", size = 639672, upload-time = "2026-11-20T02:04:47.4Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/68/618bdc7998ed4d78a6ef763122aa8389b3c27e42b1357af650301a3cb31d/winloop-0.8.4-cp315-cp315t-win_amd64.whl", hash = "sha256:6b384746c93e2971120fd3f0d2cfbb38cc6b26d1273f5aaa13edf613b0042294", size = 793747, upload-time = "2026-11-20T02:04:48.388Z" },
+    { url = "https://files.pythonhosted.org/packages/82/51/a26151c75041aba30fded4237a40ba94ff85edaff50483ca5c41e5ec6700/winloop-0.8.4-cp315-cp315t-win_arm64.whl", hash = "sha256:cfd35ba459d540d68d38f001cf3f3cccbf9cad503793ecd7b35990d8780f1c14", size = 687175, upload-time = "2026-11-20T02:04:50.122Z" },
 ]
 
 [[package]]

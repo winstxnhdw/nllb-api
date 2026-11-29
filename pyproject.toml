@@ -10,7 +10,7 @@ dependencies = [
     "litestar>=2.25.0",
     "msgspec>=0.23.0",
     "uvloop>=0.23.0; sys_platform != 'win32'",
-    "picologging>=0.9.3; python_version < '3.13'",
+    "winloop>=0.8.4; sys_platform == 'win32'",
     "sentencepiece>=0.2.3",
     "aiohttp>=3.14.5",
     "language",
