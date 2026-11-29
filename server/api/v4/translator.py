@@ -149,7 +149,7 @@ class TranslatorController(Controller):
         cancellation_token = Event()
 
         return ServerSentEvent(
-            await state.translator.translate_stream(text, source, target, cancellation_token=cancellation_token),
+            state.translator.translate_stream(text, source, target, cancellation_token=cancellation_token),
             event_type=event_type,
             background=BackgroundTask(cancellation_token.set),
         )

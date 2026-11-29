@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from threading import Event
 from typing import Protocol, Self
 
@@ -141,14 +141,14 @@ class TranslatorProtocol(Protocol):
         """
         ...
 
-    async def translate_stream(
+    def translate_stream(
         self,
         text: str,
         source_language: Language,
         target_language: Language,
         *,
         cancellation_token: Event,
-    ) -> AsyncIterator[str]:
+    ) -> AsyncGenerator[str]:
         """
         Summary
         -------
