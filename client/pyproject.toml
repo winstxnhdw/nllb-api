@@ -25,8 +25,25 @@ line-length = 120
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
+    "D203",   # incorrect-blank-line-before-class
+    "D205",   # missing-blank-line-after-summary
+    "D212",   # multi-line-summary-first-line
+    "D400",   # missing-trailing-period
+    "D413",   # missing-blank-line-after-last-section
+    "D415",   # missing-terminal-punctuation
+    "D417",   # undocumented-param
+    "PYI021", # docstring-in-stub
     "CPY001", # missing-copyright-notice
 ]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"abc".msg = "Do not use the abc module."
+"typing.TYPE_CHECKING".msg = "Use ordinary runtime imports."
+"typing.cast".msg = "Narrow or validate the value's type instead."
+"typing.no_type_check".msg = "Use targeted type-checking suppressions instead."
+"typing_extensions.TYPE_CHECKING".msg = "Use ordinary runtime imports."
+"typing_extensions.cast".msg = "Narrow or validate the value's type instead."
+"typing_extensions.no_type_check".msg = "Use targeted type-checking suppressions instead."
 
 [tool.ty.rules]
 all = "error"

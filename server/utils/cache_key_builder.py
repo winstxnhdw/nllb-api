@@ -2,9 +2,11 @@ from collections.abc import Iterable, Mapping
 from logging import Logger
 
 from litestar._kwargs.parameter_definition import ParameterDefinition
-from litestar.config.response_cache import ResponseCacheConfig
+from litestar.config.response_cache import ResponseCacheConfig, default_do_cache_predicate
 from litestar.connection.request import Request
 from litestar.datastructures import State
+from litestar.handlers import HTTPRouteHandler
+from litestar.types import HTTPScope
 
 
 class FastCacheKeyBuilder[T](ResponseCacheConfig):
@@ -17,9 +19,31 @@ class FastCacheKeyBuilder[T](ResponseCacheConfig):
     __slots__ = ("allowlist", "logger")
 
     def __init__(self, logger: Logger, *, allowlist: Mapping[tuple[str, str], Iterable[ParameterDefinition]]) -> None:
-        super().__init__(key_builder=self.build_key)
+        super().__init__(key_builder=self.build_key, cache_response_filter=self.should_cache_response)
         self.logger = logger
         self.allowlist = allowlist
+
+    def should_cache_response(self, scope: HTTPScope, status_code: int) -> bool:
+        """
+        Summary
+        -------
+        work around a Litestar bug that caches responses from uncached handlers
+
+        Parameters
+        ----------
+        scope (HTTPScope)
+            the request scope
+
+        status_code (int)
+            the response status code
+
+        Returns
+        -------
+        should_cache (bool)
+            whether the response should be cached
+        """
+        handler: HTTPRouteHandler = scope["route_handler"]  # ty: ignore[invalid-assignment]
+        return bool(handler.cache) and default_do_cache_predicate(scope, status_code)
 
     def build_key(self, request: Request[object, object, State]) -> str:
         """

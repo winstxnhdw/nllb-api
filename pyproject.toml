@@ -59,26 +59,43 @@ line-length = 120
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "D",       # pydocstyle docstring rules
-    "Q",       # flake8-quotes rules
-    "TC",      # flake8-type-checking rules
+    "D100",    # undocumented-public-module
+    "D101",    # undocumented-public-class
+    "D102",    # undocumented-public-method
+    "D104",    # undocumented-public-package
+    "D105",    # undocumented-magic-method
+    "D107",    # undocumented-public-init
+    "D203",    # incorrect-blank-line-before-class
+    "D205",    # missing-blank-line-after-summary
+    "D212",    # multi-line-summary-first-line
+    "D400",    # missing-trailing-period
+    "D413",    # missing-blank-line-after-last-section
+    "D415",    # missing-terminal-punctuation
+    "D417",    # undocumented-param
+    "TC001",   # typing-only-first-party-import
+    "TC002",   # typing-only-third-party-import
+    "TC003",   # typing-only-standard-library-import
     "ANN001",  # missing-type-function-argument
     "ANN002",  # missing-type-args
-    "PLC0414", # useless-import-alias
-    "INP001",  # implicit-namespace-package
     "S104",    # hardcoded-bind-all-interfaces
     "S603",    # subprocess-without-shell-equals-true
     "PYI001",  # unprefixed-type-param
     "COM812",  # missing-trailing-comma
-    "SLF001",  # private-member-access
     "PLR0913", # too-many-arguments
-    "D203",    # one-blank-line-before-class
-    "D212",    # multi-line-summary-first-line
     "CPY001",  # missing-copyright-notice
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["PLR2004", "PT013", "S101", "RUF001"]
+"tests/**/*.py" = ["D103", "INP001", "PLR2004", "PT013", "S101", "RUF001", "SLF001"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"abc".msg = "Do not use the abc module."
+"typing.TYPE_CHECKING".msg = "Use ordinary runtime imports."
+"typing.cast".msg = "Narrow or validate the value's type instead."
+"typing.no_type_check".msg = "Use targeted type-checking suppressions instead."
+"typing_extensions.TYPE_CHECKING".msg = "Use ordinary runtime imports."
+"typing_extensions.cast".msg = "Narrow or validate the value's type instead."
+"typing_extensions.no_type_check".msg = "Use targeted type-checking suppressions instead."
 
 [tool.ty.rules]
 all = "error"
@@ -91,4 +108,4 @@ pythonpath = ["."]
 
 [tool.pytest_env]
 TESTING = "True"
-AUTH_TOKEN = "testtoken"
+AUTH_TOKEN = "test_token"
