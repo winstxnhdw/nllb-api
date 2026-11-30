@@ -94,7 +94,7 @@ def app(config: Config | None = None) -> Litestar:
                     type="apiKey",
                     name="Authorization",
                     security_scheme_in="header",
-                    description="The configured admin token.",
+                    description="configured admin token",
                 )
             }
         ),

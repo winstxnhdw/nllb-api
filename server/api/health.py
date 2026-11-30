@@ -3,7 +3,7 @@ from litestar import get
 from server.schemas import Health
 
 
-@get("/health", response_description="The service health badge.", summary="Get the health badge", sync_to_thread=False)
+@get("/health", response_description="service health badge", summary="get the health badge", sync_to_thread=False)
 def health() -> Health:
     """
     Summary
