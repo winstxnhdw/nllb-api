@@ -8,7 +8,13 @@ from server.schemas.v1 import LanguageResult
 from server.typedefs import AppState
 
 
-@get("/language", sync_to_thread=True, cache=True)
+@get(
+    "/language",
+    cache=True,
+    response_description="The detected language and its confidence score.",
+    summary="Detect the input language",
+    sync_to_thread=True,
+)
 def language(
     state: AppState,
     text: Annotated[

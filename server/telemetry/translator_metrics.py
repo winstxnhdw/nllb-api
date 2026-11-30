@@ -1,4 +1,5 @@
 from collections.abc import Generator, Iterable
+from typing import override
 
 from litestar import Litestar
 from litestar.config.app import AppConfig
@@ -71,6 +72,7 @@ class TranslatorMetricsPlugin(InitPlugin):
             "Translation model measurements",
         )
 
+    @override
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
         """
         Summary

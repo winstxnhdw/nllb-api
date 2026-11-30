@@ -6,11 +6,13 @@ from typing import Literal
 from uuid import uuid4
 
 from litestar import Litestar, Response, Router
+from litestar._kwargs.parameter_definition import ParameterDefinition
 from litestar.config.cors import CORSConfig
 from litestar.contrib.opentelemetry import OpenTelemetryConfig, OpenTelemetryPlugin
 from litestar.openapi import OpenAPIConfig
-from litestar.openapi.spec import Server
+from litestar.openapi.spec import Components, Contact, ExternalDocumentation, SecurityScheme, Server
 from litestar.plugins import PluginProtocol
+from litestar.routes import HTTPRoute
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.types import Method
 
@@ -19,6 +21,7 @@ from server.config import Config
 from server.lifespans import load_language_detector, load_translator_model
 from server.plugins import ConsulPlugin
 from server.telemetry import TranslatorMetricsPlugin, get_log_handler, get_meter_provider, get_tracer_provider
+from server.utils import FastCacheKeyBuilder
 
 
 def exception_handler(logger: Logger, _, exception: Exception) -> Response[dict[str, str]]:
@@ -91,6 +94,18 @@ def app(config: Config | None = None) -> Litestar:
         description=description,
         use_handler_docstrings=True,
         servers=[Server(url=config.server_root_path)],
+        contact=Contact(name="Issue tracker", url="https://github.com/winstxnhdw/nllb-api/issues"),
+        external_docs=ExternalDocumentation(description="Repository", url="https://github.com/winstxnhdw/nllb-api"),
+        components=Components(
+            security_schemes={
+                "AdminToken": SecurityScheme(
+                    type="apiKey",
+                    name="Authorization",
+                    security_scheme_in="header",
+                    description="The configured admin token.",
+                )
+            }
+        ),
     )
 
     v4_router = Router(
@@ -98,6 +113,15 @@ def app(config: Config | None = None) -> Litestar:
         tags=["v4"],
         route_handlers=[v4.language, v4.TranslatorController],
     )
+
+    parameter_allowlist: dict[tuple[str, str], set[ParameterDefinition]] = {
+        (route.path_format, method): handler.create_kwargs_model(route.path_parameters).expected_query_params
+        for route in v4_router.routes
+        if isinstance(route, HTTPRoute)
+        for handler in route.route_handlers
+        if handler.cache
+        for method in handler.http_methods
+    }
 
     allow_methods_dict: dict[Method | Literal["*"], bool] = {
         "GET": config.access_control_allow_method_get,
@@ -130,7 +154,7 @@ def app(config: Config | None = None) -> Litestar:
         ),
     )
 
-    if config.otel_exporter_otlp_endpoint:
+    if config.otel_exporter_otlp_endpoint is not None:
         handler = get_log_handler(otlp_service_name=app_name, otlp_service_instance_id=app_id)
         logger.addHandler(handler)
         getLogger("granian.access").addHandler(handler)
@@ -143,7 +167,7 @@ def app(config: Config | None = None) -> Litestar:
         plugins.append(OpenTelemetryPlugin(opentelemetry_config))
         plugins.append(TranslatorMetricsPlugin(opentelemetry_config))
 
-    if config.consul_http_addr and config.consul_service_address:
+    if config.consul_http_addr is not None and config.consul_service_address is not None:
         consul_plugin = ConsulPlugin(
             app_id=app_id,
             consul_http_addr=config.consul_http_addr,
@@ -162,6 +186,7 @@ def app(config: Config | None = None) -> Litestar:
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: partial(exception_handler, logger)},
         route_handlers=[v4_router, health],
         plugins=plugins,
+        response_cache_config=FastCacheKeyBuilder(logger, allowlist=parameter_allowlist),
         lifespan=lifespans,
         opt={"auth_token": config.auth_token},
     )

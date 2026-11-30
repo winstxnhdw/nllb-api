@@ -72,7 +72,7 @@ class ConsulPlugin(InitPlugin):
             "Header": health_headers,
         }
 
-        if consul_auth_token is None:
+        if consul_auth_token is not None:
             consul_headers["Authorization"] = f"Bearer {consul_auth_token}"
             health_headers["Authorization"] = (consul_headers["Authorization"],)
 

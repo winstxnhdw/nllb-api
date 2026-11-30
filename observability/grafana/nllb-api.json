@@ -33,7 +33,7 @@
         "id": 17,
         "type": "stat",
         "title": "App Instances",
-        "description": "Processes reporting metrics.",
+        "description": "Processes reporting metrics",
         "gridPos": {
           "h": 3,
           "w": 4,
@@ -89,7 +89,7 @@
         "id": 13,
         "type": "stat",
         "title": "Requests / sec",
-        "description": "5-minute average.",
+        "description": "5-minute average",
         "gridPos": {
           "h": 3,
           "w": 5,
@@ -145,7 +145,7 @@
         "id": 14,
         "type": "stat",
         "title": "5xx Rate",
-        "description": "5-minute share.",
+        "description": "5-minute share",
         "gridPos": {
           "h": 3,
           "w": 5,
@@ -201,7 +201,7 @@
         "id": 15,
         "type": "stat",
         "title": "Requests In Flight",
-        "description": "Active requests.",
+        "description": "Active requests",
         "gridPos": {
           "h": 3,
           "w": 5,
@@ -257,7 +257,7 @@
         "id": 16,
         "type": "stat",
         "title": "Queued Batches",
-        "description": "Queued across instances.",
+        "description": "Queued across instances",
         "gridPos": {
           "h": 3,
           "w": 5,
@@ -314,7 +314,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "15-minute p99.",
+        "description": "15-minute p99",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -414,7 +414,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "Requests per second by HTTP status.",
+        "description": "Requests per second by HTTP status",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -576,7 +576,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "15-minute percentiles across all routes.",
+        "description": "15-minute percentiles across all routes",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -766,7 +766,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "Resident (blue) and virtual (orange) memory.",
+        "description": "Resident (blue) and virtual (orange) memory",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -910,7 +910,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "Process CPU usage in logical cores.",
+        "description": "Process CPU usage in logical cores",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -1011,7 +1011,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "description": "Active includes queued batches.",
+        "description": "Active includes queued batches",
         "fieldConfig": {
           "defaults": {
             "color": {
@@ -1151,6 +1151,60 @@
         "type": "timeseries"
       },
       {
+        "id": 18,
+        "type": "bargauge",
+        "title": "Popular Language Pairs",
+        "description": "Shows popular language pairs based on translation cache activity",
+        "gridPos": {
+          "h": 8,
+          "w": 24,
+          "x": 0,
+          "y": 27
+        },
+        "datasource": {
+          "type": "loki",
+          "uid": "${loki}"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "fixedColor": "#8AB8FF",
+              "mode": "fixed"
+            },
+            "decimals": 0,
+            "noValue": "No data",
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "options": {
+          "displayMode": "gradient",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showUnfilled": true,
+          "valueMode": "color"
+        },
+        "targets": [
+          {
+            "datasource": {
+              "type": "loki",
+              "uid": "${loki}"
+            },
+            "editorMode": "code",
+            "expr": "topk(10, sum by (source, target) (count_over_time({service_name=\"nllb-api\"} |= \"event=translation_cache_key\" | logfmt | __error__=\"\" | event=\"translation_cache_key\" | keep source, target [$__range])))",
+            "legendFormat": "{{source}} → {{target}}",
+            "queryType": "instant",
+            "refId": "A"
+          }
+        ]
+      },
+      {
         "datasource": {
           "type": "loki",
           "uid": "${loki}"
@@ -1159,7 +1213,7 @@
           "h": 10,
           "w": 24,
           "x": 0,
-          "y": 27
+          "y": 35
         },
         "id": 6,
         "options": {

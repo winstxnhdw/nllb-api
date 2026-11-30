@@ -1,12 +1,14 @@
 from threading import Event
-from typing import Annotated, get_args
+from typing import Annotated
 
 from litestar import Controller, Response, delete, get, put
 from litestar.background_tasks import BackgroundTask
+from litestar.exceptions import NotAuthorizedException
+from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec.example import Example
 from litestar.params import Parameter
 from litestar.response.sse import ServerSentEvent
-from litestar.status_codes import HTTP_204_NO_CONTENT, HTTP_304_NOT_MODIFIED
+from litestar.status_codes import HTTP_200_OK, HTTP_204_NO_CONTENT, HTTP_304_NOT_MODIFIED
 
 from server.guards import requires_secret
 from server.schemas.v1 import Tokens, Translated
@@ -22,7 +24,17 @@ class TranslatorController(Controller):
 
     path = "/translator"
 
-    @delete(guards=[requires_secret], sync_to_thread=True)
+    @delete(
+        guards=[requires_secret],
+        raises=[NotAuthorizedException],
+        security=[{"AdminToken": []}],
+        summary="unload the translation model",
+        sync_to_thread=True,
+        responses={
+            HTTP_204_NO_CONTENT: ResponseSpec(data_container=None, description="model unloaded"),
+            HTTP_304_NOT_MODIFIED: ResponseSpec(data_container=None, description="model was already unloaded"),
+        },
+    )
     def unload_model(
         self,
         state: AppState,
@@ -39,7 +51,18 @@ class TranslatorController(Controller):
             status_code=HTTP_204_NO_CONTENT if state.translator.unload_model(to_cpu=to_cpu) else HTTP_304_NOT_MODIFIED,
         )
 
-    @put(guards=[requires_secret], sync_to_thread=True)
+    @put(
+        guards=[requires_secret],
+        raises=[NotAuthorizedException],
+        security=[{"AdminToken": []}],
+        status_code=HTTP_204_NO_CONTENT,
+        summary="load the translation model",
+        sync_to_thread=True,
+        responses={
+            HTTP_204_NO_CONTENT: ResponseSpec(data_container=None, description="model loaded"),
+            HTTP_304_NOT_MODIFIED: ResponseSpec(data_container=None, description="model was already loaded"),
+        },
+    )
     def load_model(
         self,
         state: AppState,
@@ -58,7 +81,13 @@ class TranslatorController(Controller):
             else HTTP_304_NOT_MODIFIED,
         )
 
-    @get("/tokens", cache=True, sync_to_thread=True)
+    @get(
+        "/tokens",
+        cache=True,
+        response_description="number of input tokens",
+        summary="count input tokens",
+        sync_to_thread=True,
+    )
     def tokens(
         self,
         state: AppState,
@@ -71,7 +100,7 @@ class TranslatorController(Controller):
         """
         return Tokens(length=state.translator.count_tokens(text))
 
-    @get(cache=True)
+    @get(cache=True, response_description="translated text", summary="translate text")
     async def translator_get(
         self,
         state: AppState,
@@ -88,27 +117,32 @@ class TranslatorController(Controller):
         ],
         source: Annotated[
             Language,
-            Parameter(
-                description="source language in the FLORES-200 code format",
-                examples=[Example(summary=code, value=code) for code in get_args(Language.__value__)],
-            ),
-        ] = "eng_Latn",
+            Parameter(description="FLORES-200 source language code", schema_extra={"example": "eng_Latn"}),
+        ],
         target: Annotated[
             Language,
-            Parameter(
-                description="target language in the FLORES-200 code format",
-                examples=[Example(summary=code, value=code) for code in get_args(Language.__value__)],
-            ),
-        ] = "spa_Latn",
+            Parameter(description="FLORES-200 target language code", schema_extra={"example": "spa_Latn"}),
+        ],
     ) -> Translated:
         """
         Summary
         -------
-        the GET variant of the `/translator` route
+        translate text from a source language to a target language
         """
         return Translated(result=await state.translator.translate(text, source, target, cancellation_token=Event()))
 
-    @get("/stream")
+    @get(
+        "/stream",
+        summary="stream a translation",
+        responses={
+            HTTP_200_OK: ResponseSpec(
+                data_container=str,
+                description="translation chunks as Server-Sent Events",
+                media_type="text/event-stream",
+                examples=[Example(summary="translation chunks", value="data: ¡Hola\n\ndata: , mundo!\n\n")],
+            )
+        },
+    )
     async def translator_stream(
         self,
         state: AppState,
@@ -125,18 +159,12 @@ class TranslatorController(Controller):
         ],
         source: Annotated[
             Language,
-            Parameter(
-                description="source language in the FLORES-200 code format",
-                examples=[Example(summary=code, value=code) for code in get_args(Language.__value__)],
-            ),
-        ] = "eng_Latn",
+            Parameter(description="FLORES-200 source language code", schema_extra={"example": "eng_Latn"}),
+        ],
         target: Annotated[
             Language,
-            Parameter(
-                description="target language in the FLORES-200 code format",
-                examples=[Example(summary=code, value=code) for code in get_args(Language.__value__)],
-            ),
-        ] = "spa_Latn",
+            Parameter(description="FLORES-200 target language code", schema_extra={"example": "spa_Latn"}),
+        ],
         event_type: Annotated[
             str | None, Parameter(description="the event that an event listener will listen for")
         ] = None,
