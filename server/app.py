@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from functools import partial
+from http import HTTPStatus
 from logging import Logger, getLogger
 from typing import Literal
 from uuid import uuid4
@@ -24,33 +24,25 @@ from server.telemetry import TranslatorMetricsPlugin, get_log_handler, get_meter
 from server.utils import FastCacheKeyBuilder
 
 
-def exception_handler(logger: Logger, _, exception: Exception) -> Response[dict[str, str]]:
+class InternalServerErrorHandler:
     """
     Summary
     -------
-    the Litestar exception handler
-
-    Parameters
-    ----------
-    logger (Logger)
-        the logger instance
-
-    request (Request)
-        the request
-
-    exception (Exception)
-        the exception
-
-    Returns
-    -------
-    response (Response[dict[str, str]]) : the response
+    Litestar exception handler for Internal Server Errors
     """
-    logger.error(exception, exc_info=exception)
 
-    return Response(
-        content={"detail": "Internal Server Error"},
-        status_code=HTTP_500_INTERNAL_SERVER_ERROR,
-    )
+    __slots__ = ("logger",)
+
+    def __init__(self, logger: Logger) -> None:
+        self.logger = logger
+
+    def __call__(self, _, exception: Exception) -> Response[dict[str, str]]:
+        self.logger.error(exception, exc_info=exception)
+
+        return Response(
+            content={"detail": HTTPStatus(HTTP_500_INTERNAL_SERVER_ERROR).phrase},
+            status_code=HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
 
 def extract_cors_values(string: str) -> list[str]:
@@ -183,10 +175,10 @@ def app(config: Config | None = None) -> Litestar:
     return Litestar(
         openapi_config=openapi_config,
         cors_config=cors_config,
-        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: partial(exception_handler, logger)},
-        route_handlers=[v4_router, health],
-        plugins=plugins,
-        response_cache_config=FastCacheKeyBuilder(logger, allowlist=parameter_allowlist),
         lifespan=lifespans,
+        plugins=plugins,
+        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: InternalServerErrorHandler(logger)},
+        route_handlers=[v4_router, health],
+        response_cache_config=FastCacheKeyBuilder(logger, allowlist=parameter_allowlist),
         opt={"auth_token": config.auth_token},
     )
