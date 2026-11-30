@@ -15,7 +15,7 @@ from litestar.status_codes import (
 from litestar.testing import AsyncTestClient
 from pytest import mark
 
-from server.typedefs.language import Language
+from server.typedefs import Language
 
 
 async def translate_get(client: AsyncTestClient[Litestar], text: str, source: str, target: str) -> Response:
@@ -84,7 +84,7 @@ async def test_model_loading(client: AsyncTestClient[Litestar], auth_token: str)
     [
         ("Hello, world!", "eng_Latn", "spa_Latn", ["¡Hola, mundo!"]),
         (
-            "我是一名软件工程师！",  # noqa: RUF001
+            "我是一名软件工程师！",
             "zho_Hans",
             "spa_Latn",
             {"¡Soy un ingeniero de software!", "¡Soy ingeniero de software!"},
@@ -107,7 +107,7 @@ async def test_translate_api(
     [
         ("Hello, world!", "eng_Latn", "spa_Latn"),
         ("See you soon.", "eng_Latn", "jpn_Jpan"),
-        ("我是一名软件工程师！", "zho_Hans", "spa_Latn"),  # noqa: RUF001
+        ("我是一名软件工程师！", "zho_Hans", "spa_Latn"),
         ("مرحبا، كيف حالك؟", "arb_Arab", "eng_Latn"),
         ("Please include the emoji 🪼 in your message.", "eng_Latn", "fra_Latn"),
     ],

@@ -20,7 +20,7 @@ def get_oci() -> str:
     runtime (str)
         an available OCI runtime
     """
-    return next(runtime for runtime in ("docker", "podman", "nerdctl") if which(runtime))
+    return next(runtime for runtime in ("docker", "podman", "nerdctl") if which(runtime) is None)
 
 
 def run_args() -> tuple[str, ...]:
@@ -55,7 +55,7 @@ def get_unused_port() -> int:
         except OSError as error:
             raise PortsNotAvailableError from error
 
-        return client.getsockname()[1]
+        return client.getsockname()[1]  # ty: ignore[unsound-return]
 
 
 def stub() -> None:

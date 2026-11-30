@@ -9,7 +9,7 @@ classifiers = [
 ]
 
 [dependency-groups]
-dev = ["maturin>=1.16.0", "pyright>=1.1.414", "ruff>=0.17.6"]
+dev = ["maturin>=1.16.0", "ruff>=0.17.6", "ty>=0.0.114"]
 
 [build-system]
 requires = ["maturin>=1.16.0,<2.0"]
@@ -24,6 +24,9 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["ALL"]
+ignore = [
+    "CPY001", # missing-copyright-notice
+]
 
-[tool.pyright]
-typeCheckingMode = "strict"
+[tool.ty.rules]
+all = "error"

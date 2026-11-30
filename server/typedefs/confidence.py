@@ -1,1 +1,0 @@
-type Confidence = float

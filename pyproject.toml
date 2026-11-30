@@ -34,11 +34,10 @@ dev = [
     "httpx>=0.29.0",
     "hypothesis>=6.170.24",
     "nllb",
-    "nodejs-wheel-binaries>=24.19.0",
-    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-env>=1.8.8",
     "ruff>=0.17.6",
+    "ty>=0.0.114",
 ]
 
 [build-system]
@@ -79,15 +78,13 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["PLR2004", "PT013", "S101"]
+"tests/**/*.py" = ["PLR2004", "PT013", "S101", "RUF001"]
 
-[tool.pyright]
-stubPath = "server/typings"
-typeCheckingMode = "strict"
-reportUnknownVariableType = false
-reportUnknownMemberType = false
-reportMissingTypeStubs = false
-reportPrivateUsage = false
+[tool.ty.rules]
+all = "error"
+
+[tool.ty.environment]
+extra-paths = ["server/typings"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -17,5 +17,8 @@ requires = ["maturin>=1.16.0,<2.0"]
 build-backend = "maturin"
 
 [tool.maturin]
+profile = "release"
+locked = true
+strip = true
 features = ["pyo3/extension-module"]
 exclude = ["**/uv.lock"]

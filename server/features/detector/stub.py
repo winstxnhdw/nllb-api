@@ -1,3 +1,4 @@
+from typing import override
 from unittest.mock import create_autospec
 
 from language import Prediction
@@ -16,6 +17,7 @@ class LanguageDetectorStub(LanguageDetectorProtocol):
         detect the language of the input text
     """
 
+    @override
     def detect(
         self,
         text: str,
@@ -49,4 +51,4 @@ class LanguageDetectorStub(LanguageDetectorProtocol):
             f"lingua_confidence_threshold@{lingua_confidence_threshold}"
         )
 
-        return create_autospec(Prediction, instance=True, spec_set=True, language=language, confidence=1.0)
+        return create_autospec(Prediction, instance=True, spec_set=True, language=language, confidence=1.0)  # ty: ignore[unsound-return]

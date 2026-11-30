@@ -1,10 +1,11 @@
 from asyncio import AbstractEventLoop, create_subprocess_exec, sleep
 from collections.abc import AsyncIterator, Callable
+from contextlib import suppress
 from os import environ
+from socket import create_connection
 from sys import executable
 from typing import Literal
 
-from httpx import ConnectError, get
 from litestar import Litestar
 from litestar.testing import AsyncTestClient
 from nllb import AsyncTranslatorClient, TranslatorClient
@@ -68,12 +69,10 @@ async def app_url() -> AsyncIterator[str]:
 
     try:
         while True:
-            try:
-                get(f"{url}/api/health", timeout=None)  # noqa: ASYNC210, S113
+            with suppress(ConnectionRefusedError), create_connection(("localhost", config.server_port)):
                 break
 
-            except ConnectError:
-                await sleep(1)
+            await sleep(1)
 
         yield url
 
@@ -93,10 +92,10 @@ def subprocess_async_client(app_url: str) -> AsyncTranslatorClient:
 
 
 @fixture
-def subprocess_client_with_auth(app_url: str) -> TranslatorClient:
-    return TranslatorClient(base_url=app_url, auth_token="testtoken")  # noqa: S106
+def subprocess_client_with_auth(app_url: str, auth_token: str) -> TranslatorClient:
+    return TranslatorClient(base_url=app_url, auth_token=auth_token)
 
 
 @fixture
-def subprocess_async_client_with_auth(app_url: str) -> AsyncTranslatorClient:
-    return AsyncTranslatorClient(base_url=app_url, auth_token="testtoken")  # noqa: S106
+def subprocess_async_client_with_auth(app_url: str, auth_token: str) -> AsyncTranslatorClient:
+    return AsyncTranslatorClient(base_url=app_url, auth_token=auth_token)

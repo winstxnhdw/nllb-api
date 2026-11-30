@@ -2,7 +2,7 @@ from asyncio import Queue, Semaphore, get_running_loop
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from threading import Event
-from typing import Self
+from typing import Self, override
 
 from ctranslate2 import GenerationStepResult
 from ctranslate2 import Translator as CTranslator
@@ -99,13 +99,16 @@ class Translator(TranslatorProtocol):
         self.use_cuda = use_cuda
         self.semaphore = Semaphore(translator.num_translators)
 
+    @override
     def __enter__(self) -> Self:
         return self
 
+    @override
     def __exit__(self, *_) -> None:
         del self.encoder
         del self.translator
 
+    @override
     def get_translator(self) -> CTranslator:
         """
         Summary
@@ -119,6 +122,7 @@ class Translator(TranslatorProtocol):
         """
         return self.translator
 
+    @override
     def unload_model(self, *, to_cpu: bool) -> bool:
         """
         Summary
@@ -141,6 +145,7 @@ class Translator(TranslatorProtocol):
         self.translator.unload_model(to_cpu=self.use_cuda and to_cpu)
         return True
 
+    @override
     def load_model(self, *, keep_cache: bool) -> bool:
         """
         Summary
@@ -163,6 +168,7 @@ class Translator(TranslatorProtocol):
         self.translator.load_model(keep_cache=self.use_cuda and keep_cache)
         return True
 
+    @override
     def count_tokens(self, text: str) -> int:
         """
         Summary
@@ -181,6 +187,7 @@ class Translator(TranslatorProtocol):
         """
         return len(self.encoder.encode(text)) + 2
 
+    @override
     async def translate_stream(
         self,
         text: str,
@@ -214,7 +221,7 @@ class Translator(TranslatorProtocol):
         """
         queue: Queue[str | None] = Queue()
         target_prefix = (target_language,)
-        source: list[str] = self.encoder.encode(text, out_type=str)
+        source: list[str] = self.encoder.encode(text, out_type=str)  # ty: ignore[unsound-assignment]
         source.insert(0, source_language)
         source.append("</s>")
 
@@ -245,6 +252,7 @@ class Translator(TranslatorProtocol):
                 while (result := await queue.get()) is not None:
                     yield result.replace("▁", " ")
 
+    @override
     async def translate(
         self,
         text: str,

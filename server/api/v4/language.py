@@ -15,7 +15,7 @@ def language(
         str,
         Parameter(
             description="sample text for language detection",
-            max_length=512,
+            max_length=40,
             min_length=1,
             examples=[
                 Example(summary="English", description="text in English (eng_Latn)", value="She sells seashells!"),

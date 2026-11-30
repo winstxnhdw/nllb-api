@@ -15,19 +15,21 @@ use pyo3::types::PyStringMethods;
 use std::fs;
 
 const LINGUAGES: [&str; 74] = [
-    "afr_Latn", "als_Latn", "arb_Latn", "hye_Armn", "azj_Latn", "eus_Latn", "bel_Cyrl", "ben_Beng",
+    "afr_Latn", "als_Latn", "arb_Arab", "hye_Armn", "azj_Latn", "eus_Latn", "bel_Cyrl", "ben_Beng",
     "nob_Latn", "bos_Latn", "bul_Cyrl", "cat_Latn", "zho_Hans", "hrv_Latn", "ces_Latn", "dan_Latn",
     "nld_Latn", "eng_Latn", "epo_Latn", "est_Latn", "fin_Latn", "fra_Latn", "lug_Latn", "kat_Geor",
     "deu_Latn", "ell_Grek", "guj_Gujr", "heb_Hebr", "hin_Deva", "hun_Latn", "isl_Latn", "ind_Latn",
     "gle_Latn", "ita_Latn", "jpn_Jpan", "kaz_Cyrl", "kor_Hang", "lvs_Latn", "lit_Latn", "mkd_Cyrl",
-    "msa_Latn", "mri_Latn", "mar_Deva", "mon_Cyrl", "nno_Latn", "pes_Arab", "pol_Latn", "por_Latn",
+    "zsm_Latn", "mri_Latn", "mar_Deva", "khk_Cyrl", "nno_Latn", "pes_Arab", "pol_Latn", "por_Latn",
     "pan_Guru", "ron_Latn", "rus_Cyrl", "srp_Cyrl", "sna_Latn", "slk_Latn", "slv_Latn", "som_Latn",
     "sot_Latn", "spa_Latn", "swh_Latn", "swe_Latn", "tgl_Latn", "tam_Taml", "tel_Telu", "tha_Thai",
     "tso_Latn", "tsn_Latn", "tur_Latn", "ukr_Cyrl", "urd_Arab", "vie_Latn", "cym_Latn", "xho_Latn",
     "yor_Latn", "zul_Latn",
 ];
 
-const REDUNDANT_LABELS: [&str; 23] = [
+const REDUNDANT_LABELS: &[&str] = &[
+    "__label__arb_Latn",
+    "__label__sat_Olck",
     "__label__ton_Latn",
     "__label__oss_Cyrl",
     "__label__che_Cyrl",
@@ -115,7 +117,13 @@ impl Detector {
         fasttext_confidence_threshold: f64,
         lingua_confidence_threshold: f64,
     ) -> PyResult<Prediction> {
-        let fasttext_arguments = (text, 24, 0.0, pyo3::intern!(py, "strict"));
+        let fasttext_arguments = (
+            text,
+            REDUNDANT_LABELS.len() + 1,
+            0.0,
+            pyo3::intern!(py, "strict"),
+        );
+
         let (fasttext_confidence, fasttext_label) = self
             .fasttext_model_call
             .call1(py, fasttext_arguments)?

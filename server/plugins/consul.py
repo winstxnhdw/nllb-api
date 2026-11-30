@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import override
 
 from aiohttp import ClientSession, ClientTimeout
 from litestar.config.app import AppConfig
@@ -71,7 +72,7 @@ class ConsulPlugin(InitPlugin):
             "Header": health_headers,
         }
 
-        if consul_auth_token:
+        if consul_auth_token is None:
             consul_headers["Authorization"] = f"Bearer {consul_auth_token}"
             health_headers["Authorization"] = (consul_headers["Authorization"],)
 
@@ -106,6 +107,7 @@ class ConsulPlugin(InitPlugin):
             async with session.put(URL("deregister") / self.app_id):
                 pass
 
+    @override
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
         if app_config.openapi_config is None:
             raise MissingAppNameError

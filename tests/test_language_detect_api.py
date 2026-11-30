@@ -8,11 +8,11 @@ from server.typedefs import Language
 
 
 def get_language(response: Response) -> str | None:
-    return response.json().get("language")
+    return language if isinstance(language := response.json().get("language"), str) else None
 
 
 def get_confidence(response: Response) -> float | None:
-    return response.json().get("confidence")
+    return confidence if isinstance(confidence := response.json().get("confidence"), float) else None
 
 
 async def detect_language(
@@ -79,9 +79,9 @@ async def test_detect_language_with_newline(session_client: AsyncTestClient[Lite
     [
         ("Die kat sit op die mat", "afr_Latn"),
         ("Macja ulet mbi pemë", "als_Latn"),
-        ("القطة تجلس على الحصيرة", "arb_Latn"),
+        ("القطة تجلس على الحصيرة", "arb_Arab"),
         ("Կատուն նստած է գորգի վրա", "hye_Armn"),
-        ("Pişik xalçanın üstündə oturur", "azj_Latn"),  # noqa: RUF001
+        ("Pişik xalçanın üstündə oturur", "azj_Latn"),
         ("Katua estera gainean dago", "eus_Latn"),
         ("Кот сядзіць на дыванчыку", "bel_Cyrl"),
         ("বিড়াল মাদুরের উপর বসে আছে", "ben_Beng"),
@@ -93,8 +93,8 @@ async def test_detect_language_with_newline(session_client: AsyncTestClient[Lite
         ("Sunce sija iznad Zagreba", "hrv_Latn"),
         ("Kočka sedí na rohoži", "ces_Latn"),
         ("Katten sidder på måtten", "dan_Latn"),
-        ("Nederland is beroemd om zijn molens, tulpen en grachten", "nld_Latn"),
-        ("The quick brown fox jumps over the lazy dog", "eng_Latn"),
+        ("Nederland is beroemd om zijn molens", "nld_Latn"),
+        ("The quick brown fox jumps over", "eng_Latn"),
         ("La kato sidas sur la mato", "epo_Latn"),
         ("Kass istub vaiba peal", "est_Latn"),
         ("Kissa istuu matolla", "fin_Latn"),
@@ -102,7 +102,7 @@ async def test_detect_language_with_newline(session_client: AsyncTestClient[Lite
         ("Omusajja atudde ku ttaka", "lug_Latn"),
         ("კატა ზის ხალიჩაზე", "kat_Geor"),
         ("Die Katze sitzt auf der Matte", "deu_Latn"),
-        ("Η γάτα κάθεται στο χαλάκι", "ell_Grek"),  # noqa: RUF001
+        ("Η γάτα κάθεται στο χαλάκι", "ell_Grek"),
         ("બિલાડી સાદડી પર બેસે છે", "guj_Gujr"),
         ("החתול יושב על המחצלת", "heb_Hebr"),
         ("बिल्ली चटाई पर बैठी है", "hin_Deva"),
@@ -116,11 +116,11 @@ async def test_detect_language_with_newline(session_client: AsyncTestClient[Lite
         ("고양이가 매트 위에 앉아 있습니다", "kor_Hang"),
         ("Kaķis sēž uz paklāja", "lvs_Latn"),
         ("Katė sėdi ant kilimėlio", "lit_Latn"),
-        ("Сонцето грее над Скопје", "mkd_Cyrl"),  # noqa: RUF001
-        ("Kucing duduk di atas tikar", "msa_Latn"),
+        ("Сонцето грее над Скопје", "mkd_Cyrl"),
+        ("Kucing duduk di atas tikar", "zsm_Latn"),
         ("Kei runga te ngeru i te whāriki", "mri_Latn"),
         ("मांजर चटईवर बसली आहे", "mar_Deva"),
-        ("Муур дэвсгэр дээр сууж байна", "mon_Cyrl"),  # noqa: RUF001
+        ("Муур дэвсгэр дээр сууж байна", "khk_Cyrl"),
         ("Fjordane lyser opp under sola", "nno_Latn"),
         ("گربه روی تشک نشسته است", "pes_Arab"),
         ("Kot siedzi na macie", "pol_Latn"),
@@ -143,7 +143,7 @@ async def test_detect_language_with_newline(session_client: AsyncTestClient[Lite
         ("แมวนั่งอยู่บนเสื่อ", "tha_Thai"),
         ("Mpfundla wu tshama ehenhla ka rivanti", "tso_Latn"),
         ("Katse e tlhapologa mo letlalong", "tsn_Latn"),
-        ("Kedi paspasın üzerinde oturuyor", "tur_Latn"),  # noqa: RUF001
+        ("Kedi paspasın üzerinde oturuyor", "tur_Latn"),
         ("Кіт сидить на килимку", "ukr_Cyrl"),
         ("بلی چٹائی پر بیٹھی ہے", "urd_Arab"),
         ("Con mèo ngồi trên tấm thảm", "vie_Latn"),

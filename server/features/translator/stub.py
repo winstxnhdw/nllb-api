@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator
 from threading import Event
-from typing import Self
+from typing import Self, override
 from unittest.mock import create_autospec
 
 from ctranslate2 import Translator as CTranslator
@@ -49,7 +49,7 @@ class TranslatorStub(TranslatorProtocol):
     """
 
     def __init__(self) -> None:
-        self.translator = create_autospec(
+        self.translator: CTranslator = create_autospec(
             CTranslator,
             instance=True,
             spec_set=True,
@@ -59,12 +59,15 @@ class TranslatorStub(TranslatorProtocol):
             model_is_loaded=False,
         )
 
+    @override
     def __enter__(self) -> Self:
         return self
 
+    @override
     def __exit__(self, *_) -> None:
         pass
 
+    @override
     def get_translator(self) -> CTranslator:
         """
         Summary
@@ -78,6 +81,7 @@ class TranslatorStub(TranslatorProtocol):
         """
         return self.translator
 
+    @override
     def unload_model(self, *, to_cpu: bool) -> bool:
         """
         Summary
@@ -96,6 +100,7 @@ class TranslatorStub(TranslatorProtocol):
         """
         return to_cpu
 
+    @override
     def load_model(self, *, keep_cache: bool) -> bool:
         """
         Summary
@@ -114,6 +119,7 @@ class TranslatorStub(TranslatorProtocol):
         """
         return keep_cache
 
+    @override
     def count_tokens(self, text: str) -> int:
         """
         Summary
@@ -132,6 +138,7 @@ class TranslatorStub(TranslatorProtocol):
         """
         return len(text.split())
 
+    @override
     async def translate(
         self,
         text: str,
@@ -169,6 +176,7 @@ class TranslatorStub(TranslatorProtocol):
 
         return f"{text} from {source_language} to {target_language}"
 
+    @override
     async def translate_stream(
         self,
         text: str,

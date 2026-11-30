@@ -1,13 +1,14 @@
 from collections.abc import AsyncGenerator
+from contextlib import AbstractContextManager
 from threading import Event
-from typing import Protocol, Self
+from typing import Protocol
 
 from ctranslate2 import Translator as CTranslator
 
 from server.typedefs import Language
 
 
-class TranslatorProtocol(Protocol):
+class TranslatorProtocol(AbstractContextManager["TranslatorProtocol"], Protocol):
     """
     Summary
     -------
@@ -35,10 +36,6 @@ class TranslatorProtocol(Protocol):
     count_tokens(text: str) -> int
         count the number of tokens in the input text
     """
-
-    def __enter__(self) -> Self: ...
-
-    def __exit__(self, *_) -> None: ...
 
     def get_translator(self) -> CTranslator:
         """

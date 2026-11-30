@@ -21,7 +21,7 @@ Simply cURL the endpoint like in the following. The `source` and `target` langua
 
 <details>
 
-<summary> List of FLORES-200 Codes </summary>
+<summary> List of supported language codes </summary>
 
 <br>
 
@@ -38,7 +38,6 @@ Akan                               | aka_Latn
 Amharic                            | amh_Ethi
 North Levantine Arabic             | apc_Arab
 Modern Standard Arabic             | arb_Arab
-Modern Standard Arabic (Romanized) | arb_Latn
 Najdi Arabic                       | ars_Arab
 Moroccan Arabic                    | ary_Arab
 Egyptian Arabic                    | arz_Arab
@@ -143,7 +142,6 @@ Magahi                             | mag_Deva
 Maithili                           | mai_Deva
 Malayalam                          | mal_Mlym
 Marathi                            | mar_Deva
-Minangkabau (Arabic script)        | min_Arab
 Minangkabau (Latin script)         | min_Latn
 Macedonian                         | mkd_Cyrl
 Plateau Malagasy                   | plt_Latn
@@ -177,7 +175,6 @@ Rundi                              | run_Latn
 Russian                            | rus_Cyrl
 Sango                              | sag_Latn
 Sanskrit                           | san_Deva
-Santali                            | sat_Olck
 Sicilian                           | scn_Latn
 Shan                               | shn_Mymr
 Sinhala                            | sin_Sinh
@@ -246,7 +243,7 @@ To stream translations as Server-Sent Events, you may query the `/translator/str
 curl -N 'https://winstxnhdw-nllb-api.hf.space/api/v4/translator/stream?text=Hello&source=eng_Latn&target=spa_Latn'
 ```
 
-You can also determine the source language by querying the following API.
+You can also determine the source language by querying the following API. The language detection endpoint accepts up to 40 characters.
 
 ```bash
 curl 'https://winstxnhdw-nllb-api.hf.space/api/v4/language?text=Hello'
@@ -280,7 +277,7 @@ Ideally, you would want to chunk your texts in batches under 512 tokens.
 
 ```python
 client = AsyncTranslatorClient("http://localhost:7860")
-language_prediction = await client.detect_language(" ".join(words[:10]))
+language_prediction = await client.detect_language(" ".join(words[:10])[:40])
 
 while (await client.count_tokens(" ".join(words))) > 512:
     words.pop()
