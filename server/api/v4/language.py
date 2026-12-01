@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from litestar import get
+from litestar.datastructures import CacheControlHeader
 from litestar.openapi.spec.example import Example
 from litestar.params import Parameter, QueryParameter
 
@@ -11,6 +12,7 @@ from server.typedefs import AppState
 @get(
     "/language",
     cache=True,
+    cache_control=CacheControlHeader(no_cache=True, private=True),
     response_description="The detected language and its confidence score.",
     summary="Detect the input language",
     sync_to_thread=True,

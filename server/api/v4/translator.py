@@ -3,6 +3,7 @@ from typing import Annotated
 
 from litestar import Controller, Response, delete, get, put
 from litestar.background_tasks import BackgroundTask
+from litestar.datastructures import CacheControlHeader
 from litestar.exceptions import NotAuthorizedException
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec.example import Example
@@ -84,6 +85,7 @@ class TranslatorController(Controller):
     @get(
         "/tokens",
         cache=True,
+        cache_control=CacheControlHeader(no_cache=True, private=True),
         response_description="number of input tokens",
         summary="count input tokens",
         sync_to_thread=True,
@@ -100,7 +102,12 @@ class TranslatorController(Controller):
         """
         return Tokens(length=state.translator.count_tokens(text))
 
-    @get(cache=True, response_description="translated text", summary="translate text")
+    @get(
+        cache=True,
+        cache_control=CacheControlHeader(no_cache=True, private=True),
+        response_description="translated text",
+        summary="translate text",
+    )
     async def translator_get(
         self,
         state: AppState,

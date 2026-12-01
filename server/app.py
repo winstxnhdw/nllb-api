@@ -8,6 +8,7 @@ from uuid import uuid4
 from litestar import Litestar, Response, Router
 from litestar._kwargs.parameter_definition import ParameterDefinition
 from litestar.config.cors import CORSConfig
+from litestar.datastructures import ETag
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Components, Contact, ExternalDocumentation, SecurityScheme, Server
 from litestar.plugins import PluginProtocol
@@ -18,7 +19,8 @@ from litestar.types import Method
 
 from server.api import health, v4
 from server.config import Config
-from server.lifespans import load_language_detector, load_translator_model
+from server.lifespans import CacheEvictionJob, load_language_detector, load_translator_model
+from server.middlewares import ETagValidator
 from server.plugins import ConsulPlugin
 from server.telemetry import TranslatorMetricsPlugin, get_log_handler, get_meter_provider, get_tracer_provider
 from server.utils import FastCacheKeyBuilder
@@ -72,7 +74,9 @@ def app(config: Config | None = None) -> Litestar:
     """
     config = config or Config.from_os()
     app_name = config.app_name
-    app_id = f"{app_name}-{uuid4().hex[:4]}"
+    instance_id = uuid4().hex
+    app_id = f"{app_name}-{instance_id[:4]}"
+    etag = ETag(value=instance_id)
     logger = getLogger(app_name)
     plugins: list[PluginProtocol] = []
     description = (
@@ -136,6 +140,7 @@ def app(config: Config | None = None) -> Litestar:
     )
 
     lifespans: tuple[Callable[[Litestar], AbstractAsyncContextManager[None]], ...] = (
+        CacheEvictionJob,
         load_language_detector(stub=config.stub_language_detector),
         load_translator_model(
             config.translator_repository,
@@ -175,7 +180,9 @@ def app(config: Config | None = None) -> Litestar:
     return Litestar(
         openapi_config=openapi_config,
         cors_config=cors_config,
+        etag=etag,
         lifespan=lifespans,
+        middleware=[ETagValidator(etag=etag)],
         plugins=plugins,
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: InternalServerErrorHandler(logger)},
         route_handlers=[v4_router, health],
