@@ -168,6 +168,7 @@ def app(config: Config | None = None) -> Litestar:
 
     if config.consul_http_addr is not None and config.consul_service_address is not None:
         consul_plugin = ConsulPlugin(
+            logger,
             app_id=app_id,
             consul_http_addr=config.consul_http_addr,
             consul_service_address=config.consul_service_address,

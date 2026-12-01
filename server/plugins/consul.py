@@ -1,8 +1,12 @@
+from asyncio import TaskGroup, sleep
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from itertools import count
+from logging import Logger
+from random import uniform
 from typing import override
 
-from aiohttp import ClientSession, ClientTimeout
+from aiohttp import ClientError, ClientResponse, ClientSession, ClientTimeout
 from litestar.config.app import AppConfig
 from litestar.plugins import InitPlugin
 from yarl import URL
@@ -21,6 +25,9 @@ class ConsulPlugin(InitPlugin):
 
     Parameters
     ----------
+    logger (Logger)
+        the logger to use for logging
+
     app_id (str)
         the ID of the application instance
 
@@ -43,10 +50,11 @@ class ConsulPlugin(InitPlugin):
         an optional auth token for populating the `Authorization` header
     """
 
-    __slots__ = ("app_id", "consul_base_url", "consul_headers", "payload")
+    __slots__ = ("app_id", "consul_base_url", "consul_headers", "logger", "payload", "session_parameters")
 
     def __init__(
         self,
+        logger: Logger,
         *,
         app_id: str,
         consul_http_addr: str,
@@ -81,9 +89,11 @@ class ConsulPlugin(InitPlugin):
             consul_headers["Authorization"] = f"Bearer {consul_auth_token}"
             health_headers["Authorization"] = (consul_headers["Authorization"],)
 
+        self.logger = logger
         self.app_id = app_id
         self.consul_base_url = URL(consul_http_addr) / "v1/agent/service/"
         self.consul_headers = consul_headers
+        self.session_parameters = {"replace-existing-checks": "true"}
         self.payload = {
             "ID": self.app_id,
             "Tags": ["prometheus"],
@@ -93,21 +103,67 @@ class ConsulPlugin(InitPlugin):
             "Meta": metrics,
         }
 
-    @asynccontextmanager
-    async def lifespan(self, _) -> AsyncGenerator[None]:
-        async with ClientSession(
+    def session_factory(self) -> ClientSession:
+        return ClientSession(
             base_url=self.consul_base_url,
             headers=self.consul_headers,
-            raise_for_status=True,
             timeout=ClientTimeout(total=10),
-        ) as session:
-            async with session.put("register", json=self.payload, params={"replace-existing-checks": "true"}):
-                pass
+        )
 
+    async def request(self, request: AbstractAsyncContextManager[ClientResponse]) -> bool:
+        """
+        Summary
+        -------
+        send a request and return whether it succeeded
+
+        Parameters
+        ----------
+        request (AbstractAsyncContextManager[ClientResponse])
+            the request to send
+
+        Returns
+        -------
+        successful (bool)
+            whether the request succeeded
+        """
+        try:
+            async with request as response:
+                return response.ok
+
+        except ClientError, TimeoutError:
+            return False
+
+    async def register(self, session: ClientSession, max_delay: float) -> None:
+        for attempt in count():
+            if await self.request(session.put("register", json=self.payload, params=self.session_parameters)):
+                return
+
+            delay = uniform(0, min(max_delay, 2 ** min(attempt, 9)))  # noqa: S311
+            self.logger.warning("Failed to register service with Consul, retrying in %.2f seconds", delay)
+            await sleep(delay)
+
+    async def deregister(self, session: ClientSession) -> None:
+        async with session.put(URL("deregister") / self.app_id) as response:
+            response.raise_for_status()
+
+    async def maintain_registration(self, session: ClientSession, delay: float) -> None:
+        while True:
+            await sleep(delay)
+            await self.request(session.get(self.app_id)) or await self.register(session, delay)
+
+    @asynccontextmanager
+    async def registration_lifespan(self, _) -> AsyncGenerator[None]:
+        async with self.session_factory() as session, AsyncExitStack() as defer:
+            await self.register(session, 300)
+            defer.push_async_callback(self.deregister, session)
             yield
 
-            async with session.put(URL("deregister") / self.app_id):
-                pass
+    @asynccontextmanager
+    async def maintenance_lifespan(self, _) -> AsyncGenerator[None]:
+        async with self.session_factory() as session, TaskGroup() as tasks:
+            tasks.create_task(self.maintain_registration(session, 300))
+            yield
+            tasks.cancel()
 
     @override
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
@@ -115,5 +171,6 @@ class ConsulPlugin(InitPlugin):
             raise MissingAppNameError
 
         self.payload["Name"] = app_config.openapi_config.title
-        app_config.lifespan.append(self.lifespan)
+        app_config.lifespan.append(self.registration_lifespan)
+        app_config.lifespan.append(self.maintenance_lifespan)
         return app_config
