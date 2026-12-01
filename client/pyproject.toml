@@ -9,7 +9,7 @@ classifiers = [
 ]
 
 [dependency-groups]
-dev = ["maturin>=1.16.0", "ruff>=0.17.6", "ty>=0.0.114"]
+dev = ["maturin>=1.16.0", "ruff>=0.17.6", "ty>=0.0.115"]
 
 [build-system]
 requires = ["maturin>=1.16.0,<2.0"]
