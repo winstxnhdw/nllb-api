@@ -1,5 +1,6 @@
 from asyncio import TaskGroup, sleep
 from types import TracebackType
+from typing import Never
 
 from litestar import Litestar
 from litestar.stores.memory import MemoryStore
@@ -12,11 +13,15 @@ class CacheEvictionJob:
     periodically remove expired response cache entries
     """
 
+    __slots__ = ("store", "tasks")
+
     def __init__(self, app: Litestar) -> None:
-        self.app = app
+        if isinstance(store := app.response_cache_config.get_store_from_app(app), MemoryStore):
+            self.store = store
+
         self.tasks = TaskGroup()
 
-    async def evict(self, store: MemoryStore) -> None:
+    async def evict(self, store: MemoryStore) -> Never:
         """
         Summary
         -------
@@ -33,9 +38,7 @@ class CacheEvictionJob:
 
     async def __aenter__(self) -> None:
         await self.tasks.__aenter__()
-
-        if isinstance(store := self.app.response_cache_config.get_store_from_app(self.app), MemoryStore):
-            self.tasks.create_task(self.evict(store))
+        self.tasks.create_task(self.evict(self.store))
 
     async def __aexit__(
         self,

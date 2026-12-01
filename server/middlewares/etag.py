@@ -1,10 +1,11 @@
 from typing import override
 
 from litestar.datastructures import ETag
+from litestar.enums import ScopeType
 from litestar.handlers import HTTPRouteHandler
 from litestar.middleware import ASGIMiddleware
 from litestar.status_codes import HTTP_304_NOT_MODIFIED
-from litestar.types import ASGIApp, HTTPScope, Receive, Scope, Send
+from litestar.types import ASGIApp, HTTPResponseBodyEvent, HTTPResponseStartEvent, HTTPScope, Receive, Scope, Send
 
 
 class ETagValidator(ASGIMiddleware):
@@ -14,10 +15,27 @@ class ETagValidator(ASGIMiddleware):
     validate browser caches before the server cache
     """
 
-    __slots__ = ("etag",)
+    __slots__ = ("etags", "response_body", "response_start")
 
     def __init__(self, *, etag: ETag) -> None:
-        self.etag = etag.to_header().encode()
+        etag_header = etag.to_header().encode()
+
+        self.etags = {
+            etag_header,
+            b"W/" + etag_header,
+        }
+
+        self.response_start: HTTPResponseStartEvent = {
+            "type": "http.response.start",
+            "status": HTTP_304_NOT_MODIFIED,
+            "headers": ((b"etag", etag_header), (b"cache-control", b"no-cache, private")),
+        }
+
+        self.response_body: HTTPResponseBodyEvent = {
+            "type": "http.response.body",
+            "body": b"",
+            "more_body": False,
+        }
 
     def matches(self, scope: HTTPScope) -> bool:
         """
@@ -36,9 +54,9 @@ class ETagValidator(ASGIMiddleware):
             whether the browser cache is valid
         """
         return any(
-            value.strip() == b"*" or any(tag.strip().removeprefix(b"W/") == self.etag for tag in value.split(b","))
+            value == b"*" or not self.etags.isdisjoint(map(bytes.strip, value.split(b",")))
             for name, value in scope["headers"]
-            if name.lower() == b"if-none-match"
+            if name == b"if-none-match"
         )
 
     @override
@@ -65,7 +83,7 @@ class ETagValidator(ASGIMiddleware):
         handler = scope.get("route_handler")
 
         if (
-            scope["type"] != "http"
+            scope["type"] != ScopeType.HTTP
             or scope["method"] != "GET"
             or not isinstance(handler, HTTPRouteHandler)
             or not handler.cache
@@ -74,9 +92,8 @@ class ETagValidator(ASGIMiddleware):
             return
 
         if self.matches(scope):
-            headers = [(b"etag", self.etag), (b"cache-control", b"no-cache, private")]
-            await send({"type": "http.response.start", "status": HTTP_304_NOT_MODIFIED, "headers": headers})
-            await send({"type": "http.response.body", "body": b"", "more_body": False})
+            await send(self.response_start)
+            await send(self.response_body)
             return
 
         await next_app(scope, receive, send)

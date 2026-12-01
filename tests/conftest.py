@@ -77,7 +77,7 @@ async def app_url() -> AsyncIterator[str]:
         yield url
 
     finally:
-        process.kill()
+        process.terminate()
         await process.wait()
 
 

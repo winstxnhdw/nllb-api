@@ -13,8 +13,8 @@ from server.typedefs import AppState
     "/language",
     cache=True,
     cache_control=CacheControlHeader(no_cache=True, private=True),
-    response_description="The detected language and its confidence score.",
-    summary="Detect the input language",
+    response_description="detected language and its confidence score.",
+    summary="detect the language of the text",
     sync_to_thread=True,
 )
 def language(

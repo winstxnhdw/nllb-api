@@ -109,3 +109,4 @@ pythonpath = ["."]
 [tool.pytest_env]
 TESTING = "True"
 AUTH_TOKEN = "test_token"
+MALLOC_ARENA_MAX = "1"

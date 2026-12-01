@@ -19,7 +19,9 @@ from litestar.types import Method
 
 from server.api import health, v4
 from server.config import Config
-from server.lifespans import CacheEvictionJob, load_language_detector, load_translator_model
+from server.features.detector import LanguageDetectorLifespan
+from server.features.translator import TranslatorLifespan
+from server.jobs import CacheEvictionJob
 from server.middlewares import ETagValidator
 from server.plugins import ConsulPlugin
 from server.telemetry import TranslatorMetricsPlugin, get_log_handler, get_meter_provider, get_tracer_provider
@@ -141,10 +143,10 @@ def app(config: Config | None = None) -> Litestar:
 
     lifespans: tuple[Callable[[Litestar], AbstractAsyncContextManager[None]], ...] = (
         CacheEvictionJob,
-        load_language_detector(stub=config.stub_language_detector),
-        load_translator_model(
-            config.translator_repository,
-            translator_threads=config.translator_threads,
+        LanguageDetectorLifespan(stub=config.stub_language_detector),
+        TranslatorLifespan(
+            repository=config.translator_repository,
+            threads=config.translator_threads,
             stub=config.stub_translator,
             testing=config.testing,
             use_cuda=config.use_cuda,

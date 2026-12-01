@@ -72,6 +72,11 @@ class ConsulPlugin(InitPlugin):
             "Header": health_headers,
         }
 
+        metrics = {
+            "metrics_port": str(consul_service_port),
+            "metrics_path": "/metrics",
+        }
+
         if consul_auth_token is not None:
             consul_headers["Authorization"] = f"Bearer {consul_auth_token}"
             health_headers["Authorization"] = (consul_headers["Authorization"],)
@@ -85,10 +90,7 @@ class ConsulPlugin(InitPlugin):
             "Address": consul_service_address,
             "Port": consul_service_port,
             "Check": health_check,
-            "Meta": {
-                "metrics_port": str(consul_service_port),
-                "metrics_path": "/metrics",
-            },
+            "Meta": metrics,
         }
 
     @asynccontextmanager
