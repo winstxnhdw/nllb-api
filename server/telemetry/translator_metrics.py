@@ -3,8 +3,8 @@ from typing import override
 
 from litestar import Litestar
 from litestar.config.app import AppConfig
-from litestar.contrib.opentelemetry import OpenTelemetryConfig
 from litestar.plugins import InitPlugin
+from litestar.plugins.opentelemetry import OpenTelemetryConfig
 from opentelemetry.metrics import CallbackOptions, Observation, get_meter_provider
 
 from server.typedefs import AppState
