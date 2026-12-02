@@ -37,7 +37,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-env>=1.8.8",
     "ruff>=0.17.6",
-    "ty>=0.0.115",
+    "ty>=1.0.0",
 ]
 
 [build-system]
