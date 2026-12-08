@@ -1154,7 +1154,7 @@
         "id": 18,
         "type": "bargauge",
         "title": "Popular Language Pairs",
-        "description": "Shows popular language pairs based on translation cache activity",
+        "description": "Shows popular language pairs",
         "gridPos": {
           "h": 16,
           "w": 24,
@@ -1162,8 +1162,8 @@
           "y": 27
         },
         "datasource": {
-          "type": "loki",
-          "uid": "${loki}"
+          "type": "tempo",
+          "uid": "${tempo}"
         },
         "fieldConfig": {
           "defaults": {
@@ -1193,17 +1193,139 @@
           "showUnfilled": true,
           "valueMode": "color"
         },
+        "transformations": [
+          {
+            "id": "reduce",
+            "options": {
+              "labelsToFields": true,
+              "mode": "seriesToRows",
+              "reducers": [
+                "lastNotNull"
+              ]
+            }
+          },
+          {
+            "id": "extractFields",
+            "options": {
+              "source": "span.url.query",
+              "format": "regexp",
+              "regExp": "/(?:.*&|^\"?)source=(?<source>[^&\"]*)/"
+            }
+          },
+          {
+            "id": "extractFields",
+            "options": {
+              "source": "span.url.query",
+              "format": "regexp",
+              "regExp": "/(?:.*&|^\"?)target=(?<target>[^&\"]*)/"
+            }
+          },
+          {
+            "id": "filterByValue",
+            "options": {
+              "filters": [
+                {
+                  "fieldName": "source",
+                  "config": {
+                    "id": "regex",
+                    "options": {
+                      "value": "^[a-z]{3}_[A-Za-z]{4}$"
+                    }
+                  }
+                },
+                {
+                  "fieldName": "target",
+                  "config": {
+                    "id": "regex",
+                    "options": {
+                      "value": "^[a-z]{3}_[A-Za-z]{4}$"
+                    }
+                  }
+                }
+              ],
+              "match": "all",
+              "type": "include"
+            }
+          },
+          {
+            "id": "groupBy",
+            "options": {
+              "fields": {
+                "source": {
+                  "aggregations": [],
+                  "operation": "groupby"
+                },
+                "target": {
+                  "aggregations": [],
+                  "operation": "groupby"
+                },
+                "Last *": {
+                  "aggregations": [
+                    "sum"
+                  ],
+                  "operation": "aggregate"
+                }
+              }
+            }
+          },
+          {
+            "id": "sortBy",
+            "options": {
+              "sort": [
+                {
+                  "field": "Last * (sum)",
+                  "desc": true
+                }
+              ]
+            }
+          },
+          {
+            "id": "limit",
+            "options": {
+              "limitField": 10
+            }
+          }
+        ],
         "targets": [
           {
             "datasource": {
-              "type": "loki",
-              "uid": "${loki}"
+              "type": "tempo",
+              "uid": "${tempo}"
             },
-            "editorMode": "code",
-            "expr": "sort_desc(topk(10, sum by (source, target) (count_over_time({service_name=\"nllb-api\"} |= \"event=translation_cache_key\" | logfmt | __error__=\"\" | event=\"translation_cache_key\" | keep source, target [$__range]))))",
-            "legendFormat": "{{source}} → {{target}}",
-            "queryType": "instant",
+            "query": "{ resource.service.name = \"nllb-api\" && kind = server && span.http.route =~ \"GET .*/v4/translator/?\" && span.url.query != nil && trace:id =~ \".*[0-3]\" } | count_over_time() by (span.url.query)",
+            "queryType": "traceql",
+            "metricsQueryType": "instant",
             "refId": "A"
+          },
+          {
+            "datasource": {
+              "type": "tempo",
+              "uid": "${tempo}"
+            },
+            "query": "{ resource.service.name = \"nllb-api\" && kind = server && span.http.route =~ \"GET .*/v4/translator/?\" && span.url.query != nil && trace:id =~ \".*[4-7]\" } | count_over_time() by (span.url.query)",
+            "queryType": "traceql",
+            "metricsQueryType": "instant",
+            "refId": "B"
+          },
+          {
+            "datasource": {
+              "type": "tempo",
+              "uid": "${tempo}"
+            },
+            "query": "{ resource.service.name = \"nllb-api\" && kind = server && span.http.route =~ \"GET .*/v4/translator/?\" && span.url.query != nil && trace:id =~ \".*[89ab]\" } | count_over_time() by (span.url.query)",
+            "queryType": "traceql",
+            "metricsQueryType": "instant",
+            "refId": "C"
+          },
+          {
+            "datasource": {
+              "type": "tempo",
+              "uid": "${tempo}"
+            },
+            "query": "{ resource.service.name = \"nllb-api\" && kind = server && span.http.route =~ \"GET .*/v4/translator/?\" && span.url.query != nil && trace:id =~ \".*[c-f]\" } | count_over_time() by (span.url.query)",
+            "queryType": "traceql",
+            "metricsQueryType": "instant",
+            "refId": "D"
           }
         ]
       },
@@ -1279,10 +1401,7 @@
     "templating": {
       "list": [
         {
-          "current": {
-            "text": "grafanacloud-prom",
-            "value": "grafanacloud-prom"
-          },
+          "current": {},
           "includeAll": false,
           "label": "Prometheus",
           "name": "prometheus",
@@ -1293,15 +1412,23 @@
           "type": "datasource"
         },
         {
-          "current": {
-            "text": "grafanacloud-logs",
-            "value": "grafanacloud-logs"
-          },
+          "current": {},
           "includeAll": false,
           "label": "Loki",
           "name": "loki",
           "options": [],
           "query": "loki",
+          "refresh": 1,
+          "regex": "",
+          "type": "datasource"
+        },
+        {
+          "current": {},
+          "includeAll": false,
+          "label": "Tempo",
+          "name": "tempo",
+          "options": [],
+          "query": "tempo",
           "refresh": 1,
           "regex": "",
           "type": "datasource"

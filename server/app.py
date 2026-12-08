@@ -189,6 +189,6 @@ def app(config: Config | None = None) -> Litestar:
         plugins=plugins,
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: InternalServerErrorHandler(logger)},
         route_handlers=[v4_router, health],
-        response_cache_config=FastCacheKeyBuilder(logger, allowlist=parameter_allowlist),
+        response_cache_config=FastCacheKeyBuilder(allowlist=parameter_allowlist),
         opt={"auth_token": config.auth_token},
     )
